@@ -3883,7 +3883,7 @@ function renderCargosTab() {
       }
       h += '</div>';
       // Per-cargo share button
-      h += '<button onclick="event.stopPropagation();_invAbrirCargo(\'' + key + '\')" style="flex-shrink:0;display:flex;align-items:center;gap:6px;padding:6px 12px;border-radius:8px;background:#eff6ff;border:1px solid #bfdbfe;color:#1d4ed8;font-size:12px;font-weight:700;cursor:pointer;transition:all .15s;font-family:inherit" onmouseover="this.style.background=\'#dbeafe\'" onmouseout="this.style.background=\'#eff6ff\'" class="cg-inv"><svg class="ico"><use href="#i-send"/></svg>Invitar</button>';
+      h += '<button title="Crea un link nuevo de un solo uso para este cargo y copia el mensaje para WhatsApp" onclick="event.stopPropagation();_invRapido(\'' + key + '\',\'\',this)" style="flex-shrink:0;display:flex;align-items:center;gap:6px;padding:6px 12px;border-radius:8px;background:#eff6ff;border:1px solid #bfdbfe;color:#1d4ed8;font-size:12px;font-weight:700;cursor:pointer;transition:all .15s;font-family:inherit" onmouseover="this.style.background=\'#dbeafe\'" onmouseout="this.style.background=\'#eff6ff\'" class="cg-inv"><svg class="ico"><use href="#i-send"/></svg>Invitar</button>';
       h += '</div>';
     }
 
@@ -6305,7 +6305,7 @@ function _vacPintar() {
         + (function(){ var n = _vacEnProceso(v), t = 'Personas en proceso en este cargo, en cualquier etapa (sin rechazados ni contratados). ' + htmlEsc(_vacCuposTxt(v));
             return n ? '<button class="vac-n vac-n-b" onclick="event.stopPropagation();_vacProcesoAbrir(\'' + id + '\')" title="' + t + ' Clic para ver a las personas."><b>' + n + '</b> en proceso</button>'
                      : '<span class="vac-n" title="' + t + '"><b>0</b> en proceso</span>'; })()
-        + (admin ? '<button class="vac-inv" onclick="event.stopPropagation();_invAbrirVacante(\'' + id + '\')" title="' + (v.activa ? 'Crear el link de postulación de este cargo y compartirlo' : 'Active el cargo para invitar') + '"' + (v.activa ? '' : ' disabled') + '><svg class="ico"><use href="#i-send"/></svg>Invitar</button>'
+        + (admin ? '<button class="vac-inv" onclick="event.stopPropagation();_invRapidoVacante(\'' + id + '\',this)" title="' + (v.activa ? 'Crea un link nuevo de un solo uso para este cargo y copia el mensaje para WhatsApp' : 'Active el cargo para invitar') + '"' + (v.activa ? '' : ' disabled') + '><svg class="ico"><use href="#i-send"/></svg>Invitar</button>'
           + '<div class="vac-sw' + (v.activa ? ' on' : '') + '" role="switch" aria-checked="' + v.activa + '" title="' + (v.activa ? 'Activa: clic para desactivar' : 'Inactiva: clic para activar') + '" onclick="event.stopPropagation();_vacActivar(\'' + id + '\',' + !v.activa + ')"><i></i></div>' : '')
         + '<svg class="ico vac-chev"><use href="#i-chev"/></svg></div>'
         + '<div class="vac-det">'
@@ -14630,6 +14630,52 @@ function _invCopiarViejo(texto) {
 }
 function _invCopiarMensaje(codigo, tipo) { _invCopiar(_invMensaje(_invLink(codigo), tipo), '✓ Mensaje copiado: pégalo en WhatsApp'); }
 function _invWhatsapp(codigo, tipo) { window.open('https://wa.me/?text=' + encodeURIComponent(_invMensaje(_invLink(codigo), tipo)), '_blank'); }
+
+// ── Invitar en un clic (Instalaciones y Cargos): crea un link único nuevo y copia el mensaje de WhatsApp,
+// sin abrir ventanas. El portapapeles se pide en el mismo clic (ClipboardItem con promesa), porque
+// Safari no deja copiar después de esperar al servidor. El modal completo sigue en "Invitar a evaluación".
+var _invRapidoOcupado = false;
+async function _invCrearUno(perfil, vacante) {
+  var r = await fetch(SUPA_URL + '/rest/v1/rpc/psicoeval_invitar', { method: 'POST', headers: _invHeaders(),
+    body: JSON.stringify(Object.assign({ p_perfil: perfil, p_ruts: null, p_cantidad: 1, p_horas: 24 }, vacante ? { p_vacante: vacante } : {})) });
+  var data = await r.json().catch(function(){ return null; });
+  if (r.status === 404) throw new Error('Falta ejecutar 16_invitaciones.sql en Supabase.');
+  if (!r.ok || !data || !data[0] || !data[0].codigo) throw new Error((data && data.message) || ('HTTP ' + r.status));
+  return data[0].codigo;
+}
+function _invRapido(perfil, vacante, btn) {
+  if (_invRapidoOcupado || !perfil) return;
+  _invRapidoOcupado = true;
+  var txtBtn = btn ? btn.innerHTML : '';
+  if (btn) { btn.disabled = true; btn.innerHTML = 'Creando…'; }
+  var v = vacante && (_vacLista || []).find(function(x){ return x.id === vacante; });
+  var donde = (v ? v.instalacion + ' · ' : '') + ((v && _vacCargoTxt(v)) || (PERFIL_META[perfil] || {}).label || perfil);
+  var codigoP = _invCrearUno(perfil, vacante);
+  var mensajeP = codigoP.then(function(c){ return _invMensaje(_invLink(c), 'link'); });
+  var copiado;
+  try {
+    if (window.ClipboardItem && navigator.clipboard && navigator.clipboard.write) {
+      copiado = navigator.clipboard.write([new ClipboardItem({ 'text/plain': mensajeP.then(function(m){ return new Blob([m], { type: 'text/plain' }); }) })]);
+    } else throw new Error('sin ClipboardItem');
+  } catch(e) {
+    copiado = mensajeP.then(function(m){ return navigator.clipboard.writeText(m); });
+  }
+  var fin = function(){ _invRapidoOcupado = false; if (btn) { btn.disabled = false; btn.innerHTML = txtBtn; } };
+  copiado.then(function(){
+    toast('Link nuevo copiado (' + htmlEsc(donde) + '). Pégalo en WhatsApp.', 'ok');
+  }).catch(function(err){
+    // Se creó pero el navegador no dejó copiar: se muestra en el modal para copiarlo a mano
+    return codigoP.then(function(c){
+      _invVacante = vacante || ''; _invPerfil = perfil; _invTab = 'link';
+      showInviteModal(); _invResultados = [{ codigo: c }]; _invRender();
+    }, function(e2){ toast('No se pudo crear la invitación: ' + htmlEsc(e2.message), 'er'); });
+  }).then(function(){
+    codigoP.then(function(){ _logConfigChange('Invitaciones creadas', '1 · ' + donde + ' · link único · 24 h (un clic)'); }, function(){});
+    fin();
+    if (document.getElementById('inv-modal') && document.getElementById('inv-modal').style.display === 'flex') _invCargarLista();
+  });
+}
+function _invRapidoVacante(id, btn) { var v = (_vacLista || []).find(function(x){ return x.id === id; }); if (v) _invRapido(v.perfil, id, btn); }
 
 // Abrir "Invitar" con el cargo ya elegido (desde Cargos)
 function _invAbrirCargo(k) { _invVacante = ''; _invPerfil = k; showInviteModal(); }
