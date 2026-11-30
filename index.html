@@ -1759,6 +1759,9 @@ body.adm .pub-aura i{animation:none}   /* estático: el vidrio no recompone en c
 .vac-gi{flex:0 0 240px;min-width:0}
 .vac-gi b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;font-size:13.5px;font-weight:800;line-height:1.25;color:var(--ink);overflow:hidden;overflow-wrap:anywhere}
 .vac-it.off .vac-gi b{color:var(--ink3)}
+.reg-dur{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.reg-dur select{width:100%;padding:11px 12px;border:1.5px solid var(--border);border-radius:10px;font-size:15px;font-family:inherit;background:var(--surface);color:var(--ink)}
+.reg-dur-txt{font-size:12.5px;color:var(--ink3);margin-top:5px;min-height:1em}
 .vac-inv{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--accent-m,rgba(39,71,216,.3));background:var(--accent-l,rgba(39,71,216,.06));color:var(--accent);border-radius:8px;padding:4px 10px;font-size:12px;font-weight:700;font-family:inherit;cursor:pointer;flex-shrink:0}
 .vac-inv .ico{width:13px;height:13px}
 .vac-inv:hover{background:var(--accent);color:#fff}
@@ -2652,7 +2655,7 @@ body.adm .rh-box .vac-benef label,.vac-benef label{display:inline-flex;white-spa
         <div class="field"><label>Empresa u organización *</label><input id="r-emp1" placeholder="Ej: Empresa de Seguridad XYZ" oninput="_regCambio(this)"></div>
         <div class="field"><label>Cargo que tenías *</label><input id="r-cargo1" placeholder="Ej: Guardia de seguridad" oninput="_regCambio(this)"></div>
         <div class="field"><label>¿Sigues trabajando ahí? *</label><div class="reg-chips"><label class="reg-chip"><input type="radio" name="actual1" value="si" onchange="_regCambio(this)"><span>Sí, es mi trabajo actual</span></label><label class="reg-chip"><input type="radio" name="actual1" value="no" onchange="_regCambio(this)"><span>No</span></label></div></div>
-        <div class="field"><label id="dur1-lbl">¿Cuánto tiempo trabajaste ahí? *</label><div class="reg-chips"><label class="reg-chip"><input type="radio" name="dur1" value="menos_6m" onchange="_regCambio(this)"><span>Menos de 6 meses</span></label><label class="reg-chip"><input type="radio" name="dur1" value="6m_1a" onchange="_regCambio(this)"><span>6 meses a 1 año</span></label><label class="reg-chip"><input type="radio" name="dur1" value="1_2a" onchange="_regCambio(this)"><span>1 a 2 años</span></label><label class="reg-chip"><input type="radio" name="dur1" value="2_5a" onchange="_regCambio(this)"><span>2 a 5 años</span></label><label class="reg-chip"><input type="radio" name="dur1" value="mas_5a" onchange="_regCambio(this)"><span>Más de 5 años</span></label></div></div>
+        <div class="field"><label id="dur1-lbl">¿Cuánto tiempo trabajaste ahí? *</label><div class="reg-dur"><select id="r-dur1-a" onchange="_regCambio(this)" aria-label="Años"><option value="">Años</option></select><select id="r-dur1-m" onchange="_regCambio(this)" aria-label="Meses"><option value="">Meses</option></select></div><div class="reg-dur-txt" id="r-dur1-txt"></div></div>
         <div class="field" id="salida1-campo"><label>¿Por qué terminó? *</label><div class="reg-chips"><label class="reg-chip"><input type="radio" name="salida1" value="termino_contrato" onchange="_regCambio(this)"><span>Término de contrato</span></label><label class="reg-chip"><input type="radio" name="salida1" value="renuncia" onchange="_regCambio(this)"><span>Renuncia voluntaria</span></label><label class="reg-chip"><input type="radio" name="salida1" value="despido" onchange="_regCambio(this)"><span>Desvinculación</span></label><label class="reg-chip"><input type="radio" name="salida1" value="mutual" onchange="_regCambio(this)"><span>Acuerdo mutuo</span></label><label class="reg-chip"><input type="radio" name="salida1" value="traslado" onchange="_regCambio(this)"><span>Traslado de instalación</span></label><label class="reg-chip"><input type="radio" name="salida1" value="retiro_ffaa" onchange="_regCambio(this)"><span>Retiro FF.AA. / Carabineros</span></label></div></div>
         <span class="err" id="e-exp1"></span>
       </div>
@@ -2660,7 +2663,7 @@ body.adm .rh-box .vac-benef label,.vac-benef label{display:inline-flex;white-spa
         <div class="reg-emp-tit">El trabajo anterior</div>
         <div class="field"><label>Empresa u organización *</label><input id="r-emp2" placeholder="Ej: Retail ABC" oninput="_regCambio(this)"></div>
         <div class="field"><label>Cargo que tenías *</label><input id="r-cargo2" placeholder="Ej: Guardia de seguridad" oninput="_regCambio(this)"></div>
-        <div class="field"><label id="dur2-lbl">¿Cuánto tiempo trabajaste ahí? *</label><div class="reg-chips"><label class="reg-chip"><input type="radio" name="dur2" value="menos_6m" onchange="_regCambio(this)"><span>Menos de 6 meses</span></label><label class="reg-chip"><input type="radio" name="dur2" value="6m_1a" onchange="_regCambio(this)"><span>6 meses a 1 año</span></label><label class="reg-chip"><input type="radio" name="dur2" value="1_2a" onchange="_regCambio(this)"><span>1 a 2 años</span></label><label class="reg-chip"><input type="radio" name="dur2" value="2_5a" onchange="_regCambio(this)"><span>2 a 5 años</span></label><label class="reg-chip"><input type="radio" name="dur2" value="mas_5a" onchange="_regCambio(this)"><span>Más de 5 años</span></label></div></div>
+        <div class="field"><label id="dur2-lbl">¿Cuánto tiempo trabajaste ahí? *</label><div class="reg-dur"><select id="r-dur2-a" onchange="_regCambio(this)" aria-label="Años"><option value="">Años</option></select><select id="r-dur2-m" onchange="_regCambio(this)" aria-label="Meses"><option value="">Meses</option></select></div><div class="reg-dur-txt" id="r-dur2-txt"></div></div>
         <div class="field" id="salida2-campo"><label>¿Por qué terminó? *</label><div class="reg-chips"><label class="reg-chip"><input type="radio" name="salida2" value="termino_contrato" onchange="_regCambio(this)"><span>Término de contrato</span></label><label class="reg-chip"><input type="radio" name="salida2" value="renuncia" onchange="_regCambio(this)"><span>Renuncia voluntaria</span></label><label class="reg-chip"><input type="radio" name="salida2" value="despido" onchange="_regCambio(this)"><span>Desvinculación</span></label><label class="reg-chip"><input type="radio" name="salida2" value="mutual" onchange="_regCambio(this)"><span>Acuerdo mutuo</span></label><label class="reg-chip"><input type="radio" name="salida2" value="traslado" onchange="_regCambio(this)"><span>Traslado de instalación</span></label><label class="reg-chip"><input type="radio" name="salida2" value="retiro_ffaa" onchange="_regCambio(this)"><span>Retiro FF.AA. / Carabineros</span></label></div></div>
         <span class="err" id="e-exp2"></span>
       </div>
@@ -6665,6 +6668,34 @@ function _regApellido() {
   var p = ((document.getElementById('r-apellido-p') || {}).value || '').trim(), m = ((document.getElementById('r-apellido-m') || {}).value || '').trim();
   return (p + ' ' + (document.getElementById('r-un-apellido') && document.getElementById('r-un-apellido').checked ? '' : m)).trim();
 }
+// ── Tiempo en un trabajo: años y meses (antes eran rangos; se guardan también el rango para lo antiguo) ──
+function _durTxt(m) {
+  m = parseInt(m, 10); if (!(m >= 0)) return '';
+  var a = Math.floor(m / 12), r = m % 12;
+  if (!a && !r) return 'menos de 1 mes';
+  return [a ? a + (a === 1 ? ' año' : ' años') : '', r ? r + (r === 1 ? ' mes' : ' meses') : ''].filter(Boolean).join(' y ');
+}
+// Rango antiguo que corresponde a esa cantidad de meses (lo usan el Informe RH y los registros anteriores)
+function _durRango(m) { m = parseInt(m, 10); if (!(m >= 0)) return ''; return m < 6 ? 'menos_6m' : m < 12 ? '6m_1a' : m < 24 ? '1_2a' : m < 60 ? '2_5a' : 'mas_5a'; }
+// Meses elegidos en un par de listas años/meses; null si falta alguna
+function _durDeSelects(idA, idM) {
+  var a = (document.getElementById(idA) || {}).value, m = (document.getElementById(idM) || {}).value;
+  if (a === '' || a == null || m === '' || m == null) return null;
+  return parseInt(a, 10) * 12 + parseInt(m, 10);
+}
+function _durOpciones(sel, tope, uno, varios, elegido) {
+  if (!sel || sel.options.length > 1) return;
+  for (var i = 0; i <= tope; i++) { var o = document.createElement('option'); o.value = i; o.textContent = i + ' ' + (i === 1 ? uno : varios); if (String(elegido) === String(i)) o.selected = true; sel.appendChild(o); }
+}
+function _regDurIniciar() {
+  ['1','2'].forEach(function(n){ _durOpciones(document.getElementById('r-dur' + n + '-a'), 40, 'año', 'años'); _durOpciones(document.getElementById('r-dur' + n + '-m'), 11, 'mes', 'meses'); });
+}
+try { _regDurIniciar(); } catch(e) {}   // el formulario está antes de este script
+function _regDurTexto(n) {
+  var el = document.getElementById('r-dur' + n + '-txt'); if (!el) return;
+  var m = _durDeSelects('r-dur' + n + '-a', 'r-dur' + n + '-m');
+  el.textContent = m === null ? '' : m === 0 ? 'Indica al menos 1 mes.' : 'En total: ' + _durTxt(m);
+}
 function _regVal(name) { var r = document.querySelector('input[name="' + name + '"]:checked'); return r ? r.value : ''; }
 function _regMostrar(id, si) { var el = document.getElementById(id); if (el) el.style.display = si ? '' : 'none'; }
 function _regLimpiar(ids, names) {
@@ -6673,6 +6704,7 @@ function _regLimpiar(ids, names) {
 }
 function _regCambio(el) {
   var n = el && el.name;
+  var dm = el && el.id && /^r-dur([12])-[am]$/.exec(el.id); if (dm) _regDurTexto(dm[1]);
   if (n === 'retiro-g') {
     var ret = _regVal('retiro-g') === 'si';
     _regMostrar('edu-g-civil', !ret); _regMostrar('edu-g-retiro', ret);
@@ -6681,7 +6713,7 @@ function _regCambio(el) {
   if (n === 'exp-tiene') {
     var tiene = _regVal('exp-tiene') === 'si';
     _regMostrar('exp1-block', tiene); _regMostrar('exp-otro-campo', tiene); _regMostrar('exp2-block', tiene && _regVal('exp-unico') !== 'si');
-    if (!tiene) _regLimpiar(['r-emp1','r-cargo1','r-emp2','r-cargo2'], ['actual1','dur1','salida1','exp-unico','dur2','salida2']);
+    if (!tiene) { _regLimpiar(['r-emp1','r-cargo1','r-emp2','r-cargo2','r-dur1-a','r-dur1-m','r-dur2-a','r-dur2-m'], ['actual1','salida1','exp-unico','salida2']); _regDurTexto(1); _regDurTexto(2); }
   }
   if (n === 'actual1') {
     var act = _regVal('actual1') === 'si';
@@ -6693,7 +6725,7 @@ function _regCambio(el) {
     var otro = _regVal('exp-unico') !== 'si';
     _regMostrar('exp2-block', otro);
     if (!otro) { var er = document.getElementById('e-exp2'); if (er) er.textContent = ''; }
-    if (!otro) _regLimpiar(['r-emp2','r-cargo2'], ['dur2','salida2']);
+    if (!otro) { _regLimpiar(['r-emp2','r-cargo2','r-dur2-a','r-dur2-m'], ['salida2']); _regDurTexto(2); }
   }
   if (n === 'canal') {
     var cv = _regVal('canal');
@@ -6993,7 +7025,8 @@ function regNext(fromStep) {
         if (txt('r-emp' + n).length < 2) f.push('la empresa');
         if (txt('r-cargo' + n).length < 2) f.push('el cargo');
         if (n === 1 && !_regVal('actual1')) f.push('si sigues trabajando ahí');
-        if (!_regVal('dur' + n)) f.push('cuánto tiempo');
+        var dm = _durDeSelects('r-dur' + n + '-a', 'r-dur' + n + '-m');
+        if (dm === null) f.push('cuánto tiempo (años y meses)'); else if (dm === 0) f.push('un tiempo de al menos 1 mes');
         if (!(n === 1 && _regVal('actual1') === 'si') && !_regVal('salida' + n)) f.push('por qué terminó');
         if (f.length) falta.push(['exp' + n + '-block', 'e-exp' + n, 'Falta indicar ' + f.join(', ').replace(/, ([^,]*)$/, ' y $1') + '.']);
       };
@@ -7096,11 +7129,13 @@ function submitRegister() {
   // Experience
   const emp1    = document.getElementById('r-emp1')?.value.trim()   || '';
   const cargo1  = document.getElementById('r-cargo1')?.value.trim() || '';
-  const dur1    = _regVal('dur1');
+  const mes1    = _durDeSelects('r-dur1-a', 'r-dur1-m');
+  const dur1    = _durRango(mes1);
   const salida1 = _regVal('actual1') === 'si' ? 'actual' : _regVal('salida1');
   const emp2    = document.getElementById('r-emp2')?.value.trim()   || '';
   const cargo2  = document.getElementById('r-cargo2')?.value.trim() || '';
-  const dur2    = _regVal('dur2');
+  const mes2    = _durDeSelects('r-dur2-a', 'r-dur2-m');
+  const dur2    = _durRango(mes2);
   const salida2 = _regVal('salida2');
 
   // Labels
@@ -7111,8 +7146,8 @@ function submitRegister() {
 
   // Build experiencia structure
   const historial = [];
-  if (emp1 || cargo1) historial.push({ empresa: emp1, cargo: cargo1, duracion: dur1, duracion_label: DUR_LABELS[dur1]||'', salida: salida1, salida_label: SALIDA_LABELS[salida1]||'' });
-  if (emp2 || cargo2) historial.push({ empresa: emp2, cargo: cargo2, duracion: dur2, duracion_label: DUR_LABELS[dur2]||'', salida: salida2, salida_label: SALIDA_LABELS[salida2]||'' });
+  if (emp1 || cargo1) historial.push({ empresa: emp1, cargo: cargo1, duracion: dur1, duracion_meses: mes1, duracion_label: _durTxt(mes1) || DUR_LABELS[dur1]||'', salida: salida1, salida_label: SALIDA_LABELS[salida1]||'' });
+  if (emp2 || cargo2) historial.push({ empresa: emp2, cargo: cargo2, duracion: dur2, duracion_meses: mes2, duracion_label: _durTxt(mes2) || DUR_LABELS[dur2]||'', salida: salida2, salida_label: SALIDA_LABELS[salida2]||'' });
 
   // ── Validar referencia laboral obligatoria ───────────────────
   const refEmpresa  = document.getElementById('r-ref-empresa')?.value.trim()  || '';
@@ -13328,6 +13363,12 @@ function _bdMotivoCierre(c) {
   var m = h && h.motivo ? String(h.motivo).replace(/^Otro: .*/, 'Otro') : 'Sin motivo registrado';
   return getPipelineMeta(e).label + ': ' + m;
 }
+// Momento del cierre actual (Rechazado o No contratado): la última vez que pasó a esa etapa; 0 si no está cerrado
+function _fechaCierre(c) {
+  var e = getPipelineEtapa(c); if (!_esCierre(e)) return 0;
+  var h = ((c.scores || {})._pipeline_history || []).filter(function(x){ return x && x.to === e; }).pop();
+  return (h && Date.parse(h.ts)) || 0;
+}
 // Orden del menú de filtros: los de uso diario primero
 var _BD_CAMPOS_ORDEN = ['cargo', 'etapa', 'instalacion', 'fecha', 'nuevo', 'dictamen', 'resultado', 'chapi', 'entrevista', 'motivo', 'turno', 'comuna',
   'canal', 'informe', 'invitacion', 'integridad', 'duracion', 'archivo', 'estado'];
@@ -13355,7 +13396,9 @@ function _bdOrdenar(lista) {
   var o = _BD.orden, ord = {};
   PIPELINE_STAGES.forEach(function(s, i){ ord[s.id] = i; });
   var res = function(c){ var m = _miradaDe(c); return m.apt.length ? m.aptOk / m.apt.length : -1; };
-  var t = function(c){ var d = _momentoCand(c); return d ? d.getTime() : 0; };
+  // Fecha para ordenar: la del rechazo (o no contratación) si está cerrado, para que el recién rechazado
+  // quede arriba y se le pueda hacer seguimiento; si no, la de la evaluación
+  var t = function(c){ var f = _fechaCierre(c); if (f) return f; var d = _momentoCand(c); return d ? d.getTime() : 0; };
   return lista.slice().sort(function(a, b) {
     if (o === 'nombre_asc') return ((a.nombre || '') + ' ' + (a.apellido || '')).localeCompare((b.nombre || '') + ' ' + (b.apellido || ''), 'es');
     if (o === 'fecha_asc') return t(a) - t(b);
@@ -13534,7 +13577,7 @@ function _rechazoDe(c) {
   var s = c.scores || {}, h = (s._pipeline_history || []).filter(function(x){ return x && x.to === 'descartado'; }).pop();
   var mot = h && h.motivo ? String(h.motivo) : '';
   var ant = /^Antecedentes/.test(mot) || !!(s._chapi && s._chapi.rechazo);
-  return { antecedentes: ant, motivo: ant ? 'Antecedentes' : (mot.replace(/^Otro: /, '').replace(/^Entrevista: no recomendable$/, 'Entrevista no recomendable') || 'Sin motivo registrado'), detalle: (h && h.detalle) || '' };
+  return { antecedentes: ant, motivo: ant ? 'Antecedentes' : (mot.replace(/^Otro: /, '').replace(/^Entrevista: no recomendable$/, 'Entrevista no recomendable') || 'Sin motivo registrado'), detalle: (h && h.detalle) || '', ts: (h && Date.parse(h.ts)) || 0 };
 }
 // Valor del dictamen para filtrar y agrupar: antecedentes, el de la entrevista, otro rechazo o sin dictamen
 function _bdDictVal(c) { var r = _rechazoDe(c), d = _bdDictamen(c); return r && r.antecedentes ? 'antecedentes' : d || (r ? 'rechazo' : 'sin'); }
@@ -13543,6 +13586,7 @@ var _DIC_RECH = { antecedentes: { label:'Antecedentes', icon:'🚫', color:'#b91
 function _rechazoPill(r, pill) {
   var m = _DIC_RECH[r.antecedentes ? 'antecedentes' : 'rechazo'], t = r.antecedentes ? 'Antecedentes' : 'Rechazado: ' + r.motivo;
   var tip = 'Rechazado por ' + (r.antecedentes ? 'antecedentes' : r.motivo.toLowerCase()) + (r.detalle ? ' · ' + r.detalle : '');
+  if (r.ts) { var fd = new Date(r.ts); tip += ' · el ' + fd.toLocaleDateString('es-CL') + ' a las ' + fd.toLocaleTimeString('es-CL', { hour:'2-digit', minute:'2-digit', hour12:false }); t += ' · ' + String(fd.getDate()).padStart(2, '0') + '/' + String(fd.getMonth() + 1).padStart(2, '0'); }
   return pill ? '<span class="bd-pill" title="' + htmlEsc(tip) + '" style="color:' + m.color + ';background:' + m.bg + ';border-color:' + m.border + '"><i class="pb-dot" style="background:' + m.color + '"></i>' + htmlEsc(t) + '</span>'
               : '<span class="bd-txt" title="' + htmlEsc(tip) + '" style="color:' + m.color + '"><i class="bd-dot" style="background:' + m.color + '"></i>' + htmlEsc(t) + '</span>';
 }
@@ -16059,6 +16103,12 @@ async function _rsPostulaGuardar(id) {
 }
 
 // Experiencia laboral en el Resumen: lo revisado en la última entrevista; si no hay, lo declarado al postular
+// Lista de años o meses para la experiencia en la entrevista
+function _evDurSelect(id, tope, uno, varios, elegido) {
+  var h = '<select id="' + id + '" aria-label="' + (tope === 11 ? 'Meses' : 'Años') + '"><option value="">' + (tope === 11 ? 'Meses' : 'Años') + '</option>';
+  for (var i = 0; i <= tope; i++) h += '<option value="' + i + '"' + (String(elegido) === String(i) ? ' selected' : '') + '>' + i + ' ' + (i === 1 ? uno : varios) + '</option>';
+  return h + '</select>';
+}
 function _rsExperienciaHtml(c) {
   var ents = ((c.scores || {})._entrevistas || []).filter(function(e){ return e && (e.experiencia || []).some(function(x){ return x && (x.cargo || x.empresa); }); });
   var ev = ents[ents.length - 1], e = htmlEsc;
@@ -16931,9 +16981,12 @@ function _tabEntrevistasDrawer(c) {
       + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">'
       + '<div class="ev-field"><label>Cargo</label><input type="text" id="ef-exp' + n + '-cargo" value="' + v(d.cargo) + '" placeholder="Ej: Guardia de seguridad"></div>'
       + '<div class="ev-field"><label>Empresa</label><input type="text" id="ef-exp' + n + '-empresa" value="' + v(d.empresa) + '" placeholder="Nombre de la empresa"></div>'
-      + '<div class="ev-field"><label>Desde</label><input type="month" id="ef-exp' + n + '-desde"></div>'
-      + '<div class="ev-field"><label>Hasta (vacío = actual)</label><input type="month" id="ef-exp' + n + '-hasta"></div>'
-      + '<div class="ev-field"><label>Tiempo en el cargo</label><input type="text" id="ef-exp' + n + '-tiempo" value="' + v(d.duracion_label) + '" placeholder="Ej: 2 años"></div>'
+      + '<div class="ev-field"><label>Tiempo en el cargo</label><div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">'
+      +   _evDurSelect('ef-exp' + n + '-anios', 40, 'año', 'años', typeof d.duracion_meses === 'number' ? Math.floor(d.duracion_meses / 12) : '')
+      +   _evDurSelect('ef-exp' + n + '-meses', 11, 'mes', 'meses', typeof d.duracion_meses === 'number' ? d.duracion_meses % 12 : '') + '</div>'
+      +   (d.duracion_label && typeof d.duracion_meses !== 'number' ? '<div style="font-size:11.5px;color:var(--ink3);margin-top:3px">Declaró: ' + v(d.duracion_label) + '</div>' : '') + '</div>'
+      // Entrevistas antiguas: fechas y texto libre se conservan ocultos para no perderlos al editar
+      + '<input type="hidden" id="ef-exp' + n + '-desde"><input type="hidden" id="ef-exp' + n + '-hasta"><input type="hidden" id="ef-exp' + n + '-tiempo" value="' + v(d.duracion_label) + '">'
       + '<div class="ev-field"><label>Tipo de contrato</label><select id="ef-exp' + n + '-contrato"><option value="">—</option><option value="indefinido">Indefinido</option><option value="plazo_fijo">Plazo fijo</option><option value="honorarios">Honorarios</option><option value="obra">Por obra o faena</option></select></div>'
       + '<div class="ev-field"><label>Jefatura directa</label><input type="text" id="ef-exp' + n + '-jefatura" placeholder="Nombre de la jefatura"></div>'
       + '<div class="ev-field"><label>Motivo de salida</label><input type="text" id="ef-exp' + n + '-motivo" value="' + v(d.salida_label) + '" placeholder="Ej: término de contrato"></div>'
@@ -17391,7 +17444,7 @@ function _evBorradorGuardar() {
   Object.keys(_EV_SCREEN_OPTS).forEach(function(k){ var g = document.getElementById('ev-pg-' + k); if (g && g.dataset.value) d.pills[k] = g.dataset.value; });
   d.dictamen = (m.querySelector('input[name="ev-dictamen"]:checked') || {}).value || '';
   // Un formulario sin nada escrito no se guarda como borrador
-  var escrito = Object.keys(d.campos).some(function(id){ var v = d.campos[id]; return v === true || (typeof v === 'string' && v.trim() && !/^ef-(fecha|hora|tipo|modalidad|entrevistador|exp\d-(cargo|empresa|tiempo|motivo))$/.test(id)); })
+  var escrito = Object.keys(d.campos).some(function(id){ var v = d.campos[id]; return v === true || (typeof v === 'string' && v.trim() && !/^ef-(fecha|hora|tipo|modalidad|entrevistador|exp\d-(cargo|empresa|tiempo|motivo|anios|meses))$/.test(id)); })
     || Object.keys(d.niveles).some(function(k){ return d.niveles[k].n > 0 && d.niveles[k].n !== d.niveles[k].sug; }) || d.dictamen || Object.keys(d.pills).length;
   if (!escrito) return;
   try { localStorage.setItem(_EV_BORRADOR + m.dataset.cand, JSON.stringify(d)); _evBorradorTs = d.ts; } catch(e) {}
@@ -17459,6 +17512,7 @@ function _evDesdeGuardada(ev) {
   (ev.experiencia || []).forEach(function(x, i) {
     if (!x) return; var n = i + 1;
     ['cargo','empresa','desde','hasta','tiempo','contrato','jefatura','motivo','notas'].forEach(function(k){ if (x[k]) C['ef-exp' + n + '-' + k] = x[k]; });
+    if (typeof x.meses === 'number') { C['ef-exp' + n + '-anios'] = String(Math.floor(x.meses / 12)); C['ef-exp' + n + '-meses'] = String(x.meses % 12); }
     (x.tareas || []).forEach(function(t, j){ if (t) C['ef-exp' + n + '-tarea' + (j + 1)] = t; });
     if (x.verificacion) C['ef-exp' + n + '-ver'] = x.verificacion;
   });
@@ -17570,7 +17624,8 @@ async function saveEntrevistaDrawer(candId) {
     return {
       cargo: v('ef-exp'+n+'-cargo'), empresa: v('ef-exp'+n+'-empresa'),
       desde: v('ef-exp'+n+'-desde'), hasta: v('ef-exp'+n+'-hasta'),
-      tiempo: v('ef-exp'+n+'-tiempo'), contrato: v('ef-exp'+n+'-contrato'),
+      meses: _durDeSelects('ef-exp'+n+'-anios', 'ef-exp'+n+'-meses'),
+      tiempo: _durTxt(_durDeSelects('ef-exp'+n+'-anios', 'ef-exp'+n+'-meses')) || v('ef-exp'+n+'-tiempo'), contrato: v('ef-exp'+n+'-contrato'),
       tareas: [v('ef-exp'+n+'-tarea1'), v('ef-exp'+n+'-tarea2'), v('ef-exp'+n+'-tarea3')],
       jefatura: v('ef-exp'+n+'-jefatura'), motivo: v('ef-exp'+n+'-motivo'),
       verificacion: v('ef-exp'+n+'-ver'), notas: v('ef-exp'+n+'-notas')
