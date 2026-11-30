@@ -5937,34 +5937,78 @@ async function deleteFromDB(id) {
 // ═══════════════════════════════════════════════════════════
 //  COMMUNE AUTOCOMPLETE
 // ═══════════════════════════════════════════════════════════
+// Las 346 comunas de Chile, por región (norte a sur)
 const COMUNAS_CL = [
-  // RM
-  'Cerrillos','Cerro Navia','Conchalí','El Bosque','Estación Central','Huechuraba','Independencia',
-  'La Cisterna','La Florida','La Granja','La Pintana','La Reina','Las Condes','Lo Barnechea',
-  'Lo Espejo','Lo Prado','Macul','Maipú','Ñuñoa','Padre Hurtado','Peñaflor','Peñalolén',
-  'Pedro Aguirre Cerda','Providencia','Pudahuel','Puente Alto','Quilicura','Quinta Normal',
-  'Recoleta','Renca','San Bernardo','San Joaquín','San Miguel','San Ramón','Santiago','Vitacura',
-  'Buin','Calera de Tango','Colina','Curacaví','El Monte','Isla de Maipo','Lampa','Melipilla',
-  'Paine','Pirque','San José de Maipo','Talagante','Tiltil',
-  // V Región
-  'Valparaíso','Viña del Mar','Concón','Quilpué','Villa Alemana','San Antonio','Quillota',
-  'Los Andes','San Felipe','La Calera','Limache','Casablanca','Algarrobo','El Quisco',
-  // VI Región
-  'Rancagua','San Fernando','Machalí','Requínoa','Graneros','Rengo','Chimbarongo',
-  // VII Región
-  'Talca','Curicó','Linares','Constitución','Molina','Cauquenes',
-  // VIII Región
-  'Concepción','Talcahuano','Chiguayante','San Pedro de la Paz','Hualpén','Coronel','Lota',
-  'Los Ángeles','Chillán','Chillán Viejo','Tomé','Penco',
-  // IX Región
-  'Temuco','Padre Las Casas','Villarrica','Pucón','Nueva Imperial','Angol',
-  // X Región
-  'Puerto Montt','Osorno','Puerto Varas','Castro','Ancud',
-  // Norte
-  'Iquique','Alto Hospicio','Antofagasta','Calama','Copiapó','La Serena','Coquimbo','Ovalle',
-  // Sur
-  'Coyhaique','Punta Arenas',
+  // Arica y Parinacota
+  'Arica','Camarones','Putre','General Lagos',
+  // Tarapacá
+  'Iquique','Alto Hospicio','Pozo Almonte','Camiña','Colchane','Huara','Pica',
+  // Antofagasta
+  'Antofagasta','Mejillones','Sierra Gorda','Taltal','Calama','Ollagüe','San Pedro de Atacama',
+  'Tocopilla','María Elena',
+  // Atacama
+  'Copiapó','Caldera','Tierra Amarilla','Chañaral','Diego de Almagro','Vallenar','Alto del Carmen',
+  'Freirina','Huasco',
+  // Coquimbo
+  'La Serena','Coquimbo','Andacollo','La Higuera','Paiguano','Vicuña','Illapel','Canela','Los Vilos',
+  'Salamanca','Ovalle','Combarbalá','Monte Patria','Punitaqui','Río Hurtado',
+  // Valparaíso
+  'Valparaíso','Casablanca','Concón','Juan Fernández','Puchuncaví','Quintero','Viña del Mar',
+  'Isla de Pascua','Los Andes','Calle Larga','Rinconada','San Esteban','La Ligua','Cabildo','Papudo',
+  'Petorca','Zapallar','Quillota','La Calera','Hijuelas','La Cruz','Nogales','San Antonio',
+  'Algarrobo','Cartagena','El Quisco','El Tabo','Santo Domingo','San Felipe','Catemu','Llaillay',
+  'Panquehue','Putaendo','Santa María','Quilpué','Limache','Olmué','Villa Alemana',
+  // Metropolitana
+  'Santiago','Cerrillos','Cerro Navia','Conchalí','El Bosque','Estación Central','Huechuraba',
+  'Independencia','La Cisterna','La Florida','La Granja','La Pintana','La Reina','Las Condes',
+  'Lo Barnechea','Lo Espejo','Lo Prado','Macul','Maipú','Ñuñoa','Pedro Aguirre Cerda','Peñalolén',
+  'Providencia','Pudahuel','Quilicura','Quinta Normal','Recoleta','Renca','San Joaquín','San Miguel',
+  'San Ramón','Vitacura','Puente Alto','Pirque','San José de Maipo','Colina','Lampa','Tiltil',
+  'San Bernardo','Buin','Calera de Tango','Paine','Melipilla','Alhué','Curacaví','María Pinto',
+  'San Pedro','Talagante','El Monte','Isla de Maipo','Padre Hurtado','Peñaflor',
+  // O'Higgins
+  'Rancagua','Codegua','Coinco','Coltauco','Doñihue','Graneros','Las Cabras','Machalí','Malloa',
+  'Mostazal','Olivar','Peumo','Pichidegua','Quinta de Tilcoco','Rengo','Requínoa','San Vicente',
+  'Pichilemu','La Estrella','Litueche','Marchigüe','Navidad','Paredones','San Fernando','Chépica',
+  'Chimbarongo','Lolol','Nancagua','Palmilla','Peralillo','Placilla','Pumanque','Santa Cruz',
+  // Maule
+  'Talca','Constitución','Curepto','Empedrado','Maule','Pelarco','Pencahue','Río Claro',
+  'San Clemente','San Rafael','Cauquenes','Chanco','Pelluhue','Curicó','Hualañé','Licantén','Molina',
+  'Rauco','Romeral','Sagrada Familia','Teno','Vichuquén','Linares','Colbún','Longaví','Parral',
+  'Retiro','San Javier','Villa Alegre','Yerbas Buenas',
+  // Ñuble
+  'Chillán','Bulnes','Chillán Viejo','El Carmen','Pemuco','Pinto','Quillón','San Ignacio','Yungay',
+  'Quirihue','Cobquecura','Coelemu','Ninhue','Portezuelo','Ránquil','Treguaco','San Carlos',
+  'Coihueco','Ñiquén','San Fabián','San Nicolás',
+  // Biobío
+  'Concepción','Coronel','Chiguayante','Florida','Hualqui','Lota','Penco','San Pedro de la Paz',
+  'Santa Juana','Talcahuano','Tomé','Hualpén','Lebu','Arauco','Cañete','Contulmo','Curanilahue',
+  'Los Álamos','Tirúa','Los Ángeles','Antuco','Cabrero','Laja','Mulchén','Nacimiento','Negrete',
+  'Quilaco','Quilleco','San Rosendo','Santa Bárbara','Tucapel','Yumbel','Alto Biobío',
+  // Araucanía
+  'Temuco','Carahue','Cunco','Curarrehue','Freire','Galvarino','Gorbea','Lautaro','Loncoche',
+  'Melipeuco','Nueva Imperial','Padre Las Casas','Perquenco','Pitrufquén','Pucón','Saavedra',
+  'Teodoro Schmidt','Toltén','Vilcún','Villarrica','Cholchol','Angol','Collipulli','Curacautín',
+  'Ercilla','Lonquimay','Los Sauces','Lumaco','Purén','Renaico','Traiguén','Victoria',
+  // Los Ríos
+  'Valdivia','Corral','Lanco','Los Lagos','Máfil','Mariquina','Paillaco','Panguipulli','La Unión',
+  'Futrono','Lago Ranco','Río Bueno',
+  // Los Lagos
+  'Puerto Montt','Calbuco','Cochamó','Fresia','Frutillar','Los Muermos','Llanquihue','Maullín',
+  'Puerto Varas','Castro','Ancud','Chonchi','Curaco de Vélez','Dalcahue','Puqueldón','Queilén',
+  'Quellón','Quemchi','Quinchao','Osorno','Puerto Octay','Purranque','Puyehue','Río Negro',
+  'San Juan de la Costa','San Pablo','Chaitén','Futaleufú','Hualaihué','Palena',
+  // Aysén
+  'Coyhaique','Lago Verde','Aysén','Cisnes','Guaitecas','Cochrane','O\'Higgins','Tortel',
+  'Chile Chico','Río Ibáñez',
+  // Magallanes
+  'Punta Arenas','Laguna Blanca','Río Verde','San Gregorio','Cabo de Hornos','Antártica','Porvenir',
+  'Primavera','Timaukel','Natales','Torres del Paine',
 ];
+
+function _comunaNorm(t) { return String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim(); }
+// Comuna escrita completa, con o sin tildes ("vina del mar" → Viña del Mar)
+function _comunaExacta(t) { var n = _comunaNorm(t); return n ? COMUNAS_CL.find(function(c){ return _comunaNorm(c) === n; }) : undefined; }
 
 let _comunaHL = -1;
 
@@ -5976,17 +6020,21 @@ function comunaInput(val) {
   const box = document.getElementById('comuna-suggestions');
   const q = val.trim().toLowerCase();
   if (q.length < 2) { box.style.display = 'none'; return; }
-  const matches = COMUNAS_CL.filter(c => c.toLowerCase().startsWith(q)).slice(0, 8);
+  // Sin tildes ("maipu" encuentra Maipú) y por cualquier palabra ("vilos" encuentra Los Vilos); primero las que empiezan así
+  const nq = _comunaNorm(q);
+  const empieza = COMUNAS_CL.filter(c => _comunaNorm(c).startsWith(nq));
+  const palabra = COMUNAS_CL.filter(c => empieza.indexOf(c) < 0 && _comunaNorm(c).split(/[\s']+/).some(w => w.startsWith(nq)));
+  const matches = empieza.concat(palabra).slice(0, 8);
   if (!matches.length) { box.style.display = 'none'; return; }
   _comunaHL = -1;
-  box.innerHTML = matches.map((c,i) => `<div onclick="selectComuna('${c}')" data-idx="${i}">${c}</div>`).join('');
+  box.innerHTML = matches.map((c,i) => `<div onclick="selectComuna(this.textContent)" data-idx="${i}">${htmlEsc(c)}</div>`).join('');
   box.style.display = 'block';
 }
 
 function validateComunaBlur() {
   var val = document.getElementById('r-comuna').value.trim();
   // Accept only exact matches (case-insensitive)
-  var exact = COMUNAS_CL.find(c => c.toLowerCase() === val.toLowerCase());
+  var exact = _comunaExacta(val);
   if (!exact) {
     _comunaValid = false;
     if (val.length > 0) {
@@ -6838,7 +6886,7 @@ function regNext(fromStep) {
     var comunaVal = document.getElementById('r-comuna').value.trim();
     // Accept if already valid OR if text exactly matches a comuna
     if (!_comunaValid && comunaVal) {
-      var exactMatch = COMUNAS_CL.find(function(c){ return c.toLowerCase() === comunaVal.toLowerCase(); });
+      var exactMatch = _comunaExacta(comunaVal);
       if (exactMatch) { _comunaValid = true; document.getElementById('r-comuna').value = exactMatch; }
     }
     if (!comunaVal) {
