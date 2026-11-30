@@ -7167,7 +7167,9 @@ function submitRegister() {
   _setRefErr('e-ref-nombre',   '');
   _setRefErr('e-ref-telefono', '');
   _setRefErr('e-ref-cargo', '');
-  if (!refEmpresa || _letras(refEmpresa) < 3) {
+  // Empresa: al menos 2 letras y 3 letras o números en total, para aceptar siglas como G4S o ISS sin aceptar "aa" o "..."
+  var _alfanum = function(s) { return (s.match(/[a-záéíóúüñA-ZÁÉÍÓÚÜÑ0-9]/g) || []).length; };
+  if (!refEmpresa || _letras(refEmpresa) < 2 || _alfanum(refEmpresa) < 3) {
     _setRefErr('e-ref-empresa', !refEmpresa ? 'Campo obligatorio.' : 'Ingresa el nombre real de la empresa. Datos no verificables invalidan la evaluación.'); refOk = false;
   }
   if (!refNombre || !_dosPalabras(refNombre) || _letras(refNombre) < 4) {
@@ -13304,6 +13306,19 @@ function _bdAbrirVista(id, sinRender) {
 
 // ── Filtros ──
 function _bdDictamen(c) { return _dictamenDe(c.scores); }
+// Edad de hoy (no la del registro), desde la fecha de nacimiento; si no hay, la edad que se guardó al postular
+var _BD_EDADES = [['18_25', '18 a 25 años', 0, 25], ['26_35', '26 a 35 años', 26, 35], ['36_45', '36 a 45 años', 36, 45], ['46_55', '46 a 55 años', 46, 55], ['56', '56 años o más', 56, 200]];
+function _edadDe(c, hoy) {
+  var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String((c && c.fechanac) || ''));
+  if (m) {
+    hoy = hoy || new Date();
+    var e = hoy.getFullYear() - +m[1];
+    if (hoy.getMonth() + 1 < +m[2] || (hoy.getMonth() + 1 === +m[2] && hoy.getDate() < +m[3])) e--;
+    if (e >= 0 && e < 120) return e;
+  }
+  var x = parseInt(c && c.edad, 10);
+  return x > 0 && x < 120 ? x : null;
+}
 var _BD_CAMPOS = {
   cargo:      { label:'Cargo', ops:function(){ return _cargosParaFiltro(_dbCache || []).map(function(k){ var pm = PERFIL_META[k] || {}; return [k, (pm.icon || '') + ' ' + (pm.label || k)]; }); },
                 ok:function(c, v){ return c.perfil === v; } },
@@ -13331,6 +13346,8 @@ var _BD_CAMPOS = {
                 ok:function(c, v){ var x = _vacNorm(_instalacionDe(c)); return v === 'sin' ? !x : x === v; } },
   turno:      { label:'Turno', ops:function(){ return _RH_JORNADAS.filter(function(j){ return j[0] !== 'otra'; }).concat([['otra', 'Otro turno'], ['sin', 'Sin turno']]); },
                 ok:function(c, v){ var t = _postulaDe(c).turno; return v === 'sin' ? !t : t === v; } },
+  edad:       { label:'Edad', ops:function(){ return _BD_EDADES.map(function(r){ return [r[0], r[1]]; }).concat([['sin', 'Sin dato']]); },
+                ok:function(c, v){ var e = _edadDe(c); if (v === 'sin') return e === null; var r = _BD_EDADES.filter(function(x){ return x[0] === v; })[0]; return !!r && e !== null && e >= r[2] && e <= r[3]; } },
   comuna:     { label:'Comuna donde vive', ops:function(){ return _bdValores(function(c){ return c.comuna; }, 'Sin comuna'); },
                 ok:function(c, v){ var x = _vacNorm(c.comuna); return v === 'sin' ? !x : x === v; } },
   chapi:      { label:'Antecedentes (Chapi)', ops:function(){ return [['por_visar', 'Por visar (antecedentes graves)'], ['visado', 'Visados'], ['rechazado', 'Rechazados por Chapi'],
@@ -13370,7 +13387,7 @@ function _fechaCierre(c) {
   return (h && Date.parse(h.ts)) || 0;
 }
 // Orden del menú de filtros: los de uso diario primero
-var _BD_CAMPOS_ORDEN = ['cargo', 'etapa', 'instalacion', 'fecha', 'nuevo', 'dictamen', 'resultado', 'chapi', 'entrevista', 'motivo', 'turno', 'comuna',
+var _BD_CAMPOS_ORDEN = ['cargo', 'etapa', 'instalacion', 'fecha', 'nuevo', 'dictamen', 'resultado', 'chapi', 'entrevista', 'motivo', 'turno', 'comuna', 'edad',
   'canal', 'informe', 'invitacion', 'integridad', 'duracion', 'archivo', 'estado'];
 function _telDig(t) { var d = String(t || '').replace(/\D/g, ''); return d.length > 9 && d.indexOf('56') === 0 ? d.slice(2) : d; }
 function _bdFiltrar(all) {
