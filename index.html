@@ -3227,6 +3227,7 @@ const TESTS_META = {
   pf16:         { name:'Personalidad laboral',               icon:'🧬', color:'#0d9488', cand:'Cuestionario de estilo personal' },
   matrices:     { name:'Razonamiento no verbal (matrices)', icon:'🧩', color:'#0e7490', cand:'Razonamiento con figuras' },
   ipip_lt:      { name:'Liderazgo y templanza (IPIP)',       icon:'🧭', color:'#4338ca', cand:'Cómo te describes' },
+  barratt:      { name:'Impulsividad (Barratt, BIS-11)',     icon:'⚖️', color:'#9a3412', cand:'Cómo actúas' },
   normativa_ohs:    { name:'Conocimiento Normativo OHS',       icon:'📐', color:'#0369a1' },
   integridad:       { name:'Actitudes en el trabajo',          icon:'🧭', color:'#b45309' },   // integridad laboral (nombre neutro para el candidato)
   gonogo:           { name:'Control de impulsos',              icon:'🎯', color:'#dc2626', game:true, cand:'Reacción y atención', badge:'⏱ Tarea de reacción' },
@@ -3625,7 +3626,7 @@ function _cfgReloadAll() {
 // DC-0 y Comprensión son pruebas de potencia sin normas de velocidad: el reloj es un límite de seguridad,
 // no un corte. 18 min para el DC-0 (las 9 personas que lo rindieron sin reloj tardaron 8 a 18 min; su ficha
 // dice 15-20) y 10 min para Comprensión (su ficha dice 8-12). Antes eran 6 y 4: cortaban a quien iba a ritmo normal.
-var TM_MINS_DEFAULTS = { dc0:18, pai:5, situacional:5, vigilancia:6, comprension:10, disc:3, pf16:4, ipip_lt:3, normativa_ohs:6, integridad:5, gonogo:4, bart:3, matrices:12 };
+var TM_MINS_DEFAULTS = { dc0:18, pai:5, situacional:5, vigilancia:6, comprension:10, disc:3, pf16:4, ipip_lt:3, barratt:5, normativa_ohs:6, integridad:5, gonogo:4, bart:3, matrices:12 };
 // Tiempos guardados antes del cambio: los 6 y 4 minutos de entonces pasan a los nuevos (un valor distinto lo eligió el administrador)
 function _tmMigrar(o) {
   if (!o || typeof o !== 'object') return o;
@@ -3811,7 +3812,7 @@ function toggleCargo(key) {
 }
 
 // Nombres cortos de las pruebas para las etiquetas de Cargos
-var _CG_CORTO = { dc0:'Cognitiva', matrices:'Matrices', situacional:'Juicio', vigilancia:'Vigilancia', comprension:'Comprensión', normativa_ohs:'Normativa', gonogo:'Impulsos', bart:'Riesgo', disc:'DISC', pf16:'Personalidad', ipip_lt:'Liderazgo', pai:'Ajuste', integridad:'Integridad' };
+var _CG_CORTO = { dc0:'Cognitiva', matrices:'Matrices', situacional:'Juicio', vigilancia:'Vigilancia', comprension:'Comprensión', normativa_ohs:'Normativa', gonogo:'Impulsos', bart:'Riesgo', disc:'DISC', pf16:'Personalidad', ipip_lt:'Liderazgo', barratt:'Barratt', pai:'Ajuste', integridad:'Integridad' };
 function renderCargosTab() {
   var el = document.getElementById('cargos-content');
   if (!el) return;
@@ -4872,6 +4873,45 @@ function _mxMatriz(cells) {
 }
 
 // ═══════════════════════════════════════════════════════════
+//  ESCALA DE IMPULSIVIDAD DE BARRATT (id barratt) — BIS-11 (Patton, Stanford y Barratt, 1995)
+//  30 ítems, respuesta 1-4. Traducción propia. Las claves (subescala e invertidos) y el
+//  cálculo están solo en el servidor (supabase/43_barratt.sql). Orden original del instrumento.
+//  scores.barratt = { total 30-120 (alto = más impulsivo), AT, MO, NP, ctrl 0-100, banda, _n, _plano }
+// ═══════════════════════════════════════════════════════════
+const BARRATT_ITEMS = [
+  {id:'bis1',  text:'Planifico mis tareas con cuidado.'},
+  {id:'bis2',  text:'Hago las cosas sin pensarlas.'},
+  {id:'bis3',  text:'Tomo decisiones rápidamente.'},
+  {id:'bis4',  text:'Soy despreocupado: no me inquieta lo que pueda pasar.'},
+  {id:'bis5',  text:'Me distraigo y no presto atención.'},
+  {id:'bis6',  text:'Mis pensamientos van muy rápido.'},
+  {id:'bis7',  text:'Planifico mis viajes y salidas con anticipación.'},
+  {id:'bis8',  text:'Tengo autocontrol.'},
+  {id:'bis9',  text:'Me concentro con facilidad.'},
+  {id:'bis10', text:'Ahorro con regularidad.'},
+  {id:'bis11', text:'Me cuesta quedarme quieto en charlas, clases o reuniones largas.'},
+  {id:'bis12', text:'Pienso las cosas con cuidado.'},
+  {id:'bis13', text:'Me preocupo de tener un trabajo estable.'},
+  {id:'bis14', text:'Digo las cosas sin pensarlas.'},
+  {id:'bis15', text:'Me gusta pensar en problemas complicados.'},
+  {id:'bis16', text:'Cambio de trabajo.'},
+  {id:'bis17', text:'Actúo por impulso.'},
+  {id:'bis18', text:'Me aburro rápido cuando tengo que resolver problemas que exigen pensar.'},
+  {id:'bis19', text:'Hago las cosas en el momento en que se me ocurren.'},
+  {id:'bis20', text:'Pienso con calma y en orden.'},
+  {id:'bis21', text:'Me cambio de casa.'},
+  {id:'bis22', text:'Compro cosas por impulso.'},
+  {id:'bis23', text:'Solo puedo pensar en una cosa a la vez.'},
+  {id:'bis24', text:'Cambio de pasatiempos.'},
+  {id:'bis25', text:'Gasto más de lo que gano.'},
+  {id:'bis26', text:'Cuando pienso en algo, se me cruzan otras ideas que no tienen relación.'},
+  {id:'bis27', text:'Me interesa más el presente que el futuro.'},
+  {id:'bis28', text:'Me inquieto en el cine, en charlas o en reuniones.'},
+  {id:'bis29', text:'Me gustan los rompecabezas.'},
+  {id:'bis30', text:'Pienso en mi futuro.'},
+];
+
+// ═══════════════════════════════════════════════════════════
 //  LIDERAZGO Y TEMPLANZA (id ipip_lt) — dos escalas del IPIP (dominio público, ipip.ori.org)
 //  Liderazgo: AB5C I+/V+ (10 ítems, α .82) · Templanza: AB5C IV+/V+ "Toughness" (12 ítems, α .84)
 //  Traducción propia. Las claves (dimensión e invertidos) están solo en el servidor
@@ -5179,6 +5219,7 @@ function buildQuestions(perfil, soloTests) {
   if (active.includes('disc'))          DISC_BLOCKS.forEach(function(b,i){ qs.push({id:'disc_b'+i, testId:'disc', type:'disc_block', dims:b, blockNum:i+1, total:DISC_BLOCKS.length}); });
   if (active.includes('pf16'))          add(PF16_ITEMS, 'pf16', 'likert');
   if (active.includes('ipip_lt'))       add(IPIP_LT_ITEMS, 'ipip_lt', 'likert');
+  if (active.includes('barratt'))       add(BARRATT_ITEMS, 'barratt', 'likert');
   if (active.includes('matrices'))      add(MATRICES_ITEMS, 'matrices', 'matrix');
   if (active.includes('normativa_ohs')) add(NORMATIVA_OHS_QS, 'normativa_ohs', 'choice');
   if (active.includes('integridad'))    add(INTEG_ITEMS, 'integridad', 'choice');
@@ -5304,6 +5345,7 @@ function startTestMode() {
     '🧬 Personalidad':      ['pai','disc','pf16','ipip_lt'],
     '💡 Situacionales':     ['situacional','vigilancia'],
     '⏱ Tareas de conducta': ['gonogo','bart'],
+    '⚖️ Impulsividad':       ['barratt'],
   };
 
   var h = '<div style="text-align:center;margin-bottom:16px"><span style="font-size:28px">🧪</span></div>';
@@ -8009,7 +8051,8 @@ function renderTestBlock() {
   // ── STANDARD MODE ──
   const type    = block.qs[0]?.type;
   const isScale = type === 'likert' || type === 'pai';
-  const scaleMax = type === 'pai' ? 4 : 5;
+  const es4      = type === 'pai' || block.testId === 'barratt';
+  const scaleMax = es4 ? 4 : 5;
 
   // Legend for scale types
   // Personalidad laboral: los ítems son afirmaciones, así que la escala es de acuerdo
@@ -8017,8 +8060,10 @@ function renderTestBlock() {
   const PAI_LABELS    = { 1:'Nunca', 2:'A veces', 3:'Frecuente', 4:'Siempre' };
   // Liderazgo y templanza (IPIP): escala original de exactitud ("qué tan bien te describe")
   const IPIP_LABELS   = { 1:'No me describe', 2:'Me describe poco', 3:'Ni poco ni mucho', 4:'Me describe bastante', 5:'Me describe muy bien' };
-  const scaleLabels   = type === 'pai' ? PAI_LABELS : block.testId === 'ipip_lt' ? IPIP_LABELS : LIKERT_LABELS;
-  const legendKeys    = type === 'pai' ? [1,2,3,4] : [1,2,3,4,5];
+  // Barratt (BIS-11): frecuencia, escala original de 4 puntos
+  const BIS_LABELS    = { 1:'Raramente o nunca', 2:'Ocasionalmente', 3:'A menudo', 4:'Siempre o casi siempre' };
+  const scaleLabels   = type === 'pai' ? PAI_LABELS : block.testId === 'ipip_lt' ? IPIP_LABELS : block.testId === 'barratt' ? BIS_LABELS : LIKERT_LABELS;
+  const legendKeys    = es4 ? [1,2,3,4] : [1,2,3,4,5];
 
   let instrHtml = '';
   if (block.testId === 'integridad') {
@@ -8038,7 +8083,9 @@ function renderTestBlock() {
       + '📌 Para cada bloque, selecciona la cualidad que te representa <strong>MÁS</strong> (verde) y la que te representa <strong>MENOS</strong> (rojo). No puedes elegir la misma para ambos.</div>';
   } else if (isScale) {
     instrHtml = (block.testId === 'ipip_lt' ? '<div style="padding:12px 16px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;font-size:12.5px;color:#334155;line-height:1.6;margin-bottom:8px">'
-      + 'Indica qué tan bien te describe cada frase, tal como eres hoy y no como te gustaría ser. Compárate con personas de tu edad y sexo que conoces. No hay respuestas buenas ni malas.</div>' : '')
+      + 'Indica qué tan bien te describe cada frase, tal como eres hoy y no como te gustaría ser. Compárate con personas de tu edad y sexo que conoces. No hay respuestas buenas ni malas.</div>'
+      : block.testId === 'barratt' ? '<div style="padding:12px 16px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;font-size:12.5px;color:#334155;line-height:1.6;margin-bottom:8px">'
+      + 'Las personas actúan y piensan de forma distinta en diferentes situaciones. Lee cada frase e indica con qué frecuencia te ocurre. Responde con rapidez y con sinceridad: no hay respuestas buenas ni malas.</div>' : '')
       + '<div class="scale-legend">'
       + legendKeys.map(n => `<span><strong>${n}</strong> — ${(scaleLabels[n]||'').replace('\n',' ')}</span>`).join('')
       + '</div>';
@@ -8972,6 +9019,88 @@ function _ipipReportHtml(c, ip, s) {
   if (pq.length) html += card('<div style="font-size:10px;font-weight:800;color:#64748b;text-transform:uppercase;letter-spacing:.7px;margin-bottom:10px">Para la entrevista</div>'
     + pq.map(function(x){ return '<div style="font-size:12.5px;color:#334155;line-height:1.55;margin-bottom:8px"><span style="font-size:10.5px;font-weight:800;color:#4338ca">' + x.t + ':</span> ' + x.q + '</div>'; }).join(''));
   html += '<div style="font-size:11px;color:#94a3b8;line-height:1.55">Escalas del International Personality Item Pool (ipip.ori.org, dominio público): Liderazgo AB5C I+/V+ (α = .82) y Templanza AB5C IV+/V+ (α = .84), confiabilidades de la muestra original. Traducción propia, sin normas chilenas. Descriptiva: no se compara con mínimos del cargo.</div>';
+  return html;
+}
+
+// ═══════════════════════════════════════════════════════════
+//  IMPULSIVIDAD (BARRATT, BIS-11) — informe
+//  Bandas del total (Stanford y otros, 2009): ≥ 72 alta · 52-71 habitual · ≤ 51 muy controlado.
+//  Se contrasta con la tarea Go/No-Go cuando la persona también la rindió.
+// ═══════════════════════════════════════════════════════════
+var BARRATT_SUB = [
+  { k:'AT', nombre:'Atencional', min:8, max:32, desc:'Dificultad para sostener la atención, pensamientos que se aceleran o se cruzan.' },
+  { k:'MO', nombre:'Motora', min:11, max:44, desc:'Actuar en el momento, sin detenerse a pensar; cambios frecuentes (trabajo, casa, compras).' },
+  { k:'NP', nombre:'No planificada', min:11, max:44, desc:'Poca planificación y orientación al presente más que al futuro.' }
+];
+var BARRATT_BANDA = {
+  alta:           { label:'Impulsividad alta', color:'#b91c1c', bg:'#fef2f2',
+                    txt:'Se describe con un nivel de impulsividad alto: tiende a actuar sin planificar, decidir en el momento y le cuesta sostener la atención. En un puesto de seguridad, este patrón aumenta el riesgo de reacciones apresuradas ante incidentes o provocaciones.',
+                    q:'Cuénteme de una vez en que reaccionó en el momento y después pensó que debió actuar distinto. ¿Qué pasó y qué haría hoy?' },
+  habitual:       { label:'Rango habitual', color:'#15803d', bg:'#f0fdf4',
+                    txt:'Se describe con un nivel de impulsividad dentro del rango habitual de la población adulta: en general planifica y controla sus reacciones, con momentos de espontaneidad esperables.',
+                    q:'Cuénteme de una situación de trabajo en que alguien lo provocó o lo presionó. ¿Cómo se controló?' },
+  muy_controlada: { label:'Muy controlado', color:'#1d4ed8', bg:'#eff6ff',
+                    txt:'Se describe como una persona muy controlada y planificada, casi sin conductas impulsivas. En un proceso de selección, un puntaje tan bajo puede reflejar deseabilidad social (mostrarse mejor de lo que es): contrástelo con la tarea Go/No-Go y la entrevista.',
+                    q:'Cuénteme de la última vez que tomó una decisión de forma apresurada. ¿Qué pasó?' }
+};
+function _barrattBanda(b) { return b && BARRATT_BANDA[b.banda] ? b.banda : (b && b.total != null ? (b.total >= 72 ? 'alta' : b.total <= 51 ? 'muy_controlada' : 'habitual') : ''); }
+function _barrattResumen(b) {
+  if (!b) return '';
+  if (b._plano) return 'No interpretable: misma respuesta en todo';
+  var z = _barrattBanda(b); return z ? BARRATT_BANDA[z].label + ' (total ' + Math.round(b.total) + ')' : '';
+}
+// Contraste con la tarea Go/No-Go (porcentaje de rojos frenados; mínimo provisional 80 %)
+function _barrattContraste(b, g) {
+  if (!b || b._plano || !g || g.valido === false || typeof g.pct !== 'number') return null;
+  var z = _barrattBanda(b), frena = g.pct >= 80;
+  if (z === 'alta' && !frena) return { tipo:'coincide_riesgo', txt:'Coinciden: se describe impulsivo y en la tarea Go/No-Go no logró frenarse en ' + (100 - g.pct) + ' % de los rojos. Hay dos fuentes que apuntan a dificultad para controlar impulsos.' };
+  if (z !== 'alta' && frena) return { tipo:'coincide_ok', txt:'Coinciden: no se describe impulsivo y en la tarea Go/No-Go se frenó en ' + g.pct + ' % de los rojos.' };
+  if (z === 'alta') return { tipo:'discrepa', txt:'No coinciden: se describe impulsivo, pero en la tarea Go/No-Go se frenó en ' + g.pct + ' % de los rojos. Explore en la entrevista en qué situaciones pierde el control.' };
+  return { tipo:'discrepa', txt:'No coinciden: no se describe impulsivo, pero en la tarea Go/No-Go no logró frenarse en ' + (100 - g.pct) + ' % de los rojos. La tarea es más difícil de falsear que la autodescripción: explore este punto en la entrevista.' };
+}
+function _barrattReportHtml(c, b, s) {
+  var first = htmlEsc(((c.nombre || '').trim().split(/\s+/)[0]) || 'La persona evaluada');
+  var card = function(inner){ return '<div style="background:#fff;border-radius:12px;border:1px solid #e2e8f0;padding:16px 18px;break-inside:avoid;page-break-inside:avoid">' + inner + '</div>'; };
+  var tit = function(t, sub){ return '<div style="font-size:10px;font-weight:800;color:#64748b;text-transform:uppercase;letter-spacing:.7px;margin-bottom:12px">' + t + (sub ? ' <span style="text-transform:none;letter-spacing:0;font-weight:600;color:#94a3b8">· ' + sub + '</span>' : '') + '</div>'; };
+  var z = _barrattBanda(b), B = BARRATT_BANDA[z] || BARRATT_BANDA.habitual, tot = Math.round(b.total);
+  var html = '<div style="border-radius:12px;padding:18px 20px;background:linear-gradient(135deg,#7c2d12,#9a3412);color:#fff">'
+    + '<div style="font-size:10px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;opacity:.75;margin-bottom:6px">Impulsividad (Barratt) · síntesis</div>'
+    + '<div style="font-size:13.5px;line-height:1.7;max-width:780px">' + (b._plano
+        ? first + ' respondió lo mismo en todas las frases. Como parte de ellas están invertidas, el total queda al medio y no describe nada: no interprete esta prueba.'
+        : B.txt + ' Se trata de una autodescripción: su valor debe contrastarse con la tarea Go/No-Go y la entrevista.') + '</div>'
+    + (b._plano ? '' : '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:12px"><span style="padding:3px 10px;border-radius:100px;background:rgba(255,255,255,.16);font-size:11px;font-weight:700">' + B.label + ' · total ' + tot + ' de 120</span>'
+      + '<span style="padding:3px 10px;border-radius:100px;background:rgba(255,255,255,.16);font-size:11px;font-weight:700">Control del impulso ' + Math.round(b.ctrl) + ' / 100</span></div>')
+    + '</div>';
+  var inc = _incompletasDe(s).find(function(x){ return x.testId === 'barratt'; });
+  if (inc) html += '<div style="padding:10px 14px;border-radius:10px;background:#fffbeb;border:1.5px solid #fde68a;color:#92400e;font-size:12px;line-height:1.55"><strong>Respuestas incompletas:</strong> respondió ' + (inc.total - inc.missing) + ' de ' + inc.total + ' frases; el puntaje se proyectó al total. Interprete con cautela.</div>';
+  if (!b._plano) {
+    var pos = function(v){ return Math.max(0, Math.min(100, (v - 30) / 90 * 100)); };
+    html += card(tit('Puntaje total', '30 a 120; más alto = más impulsivo')
+      + '<div style="position:relative;height:12px;border-radius:6px;overflow:hidden;display:flex">'
+      + '<div style="width:' + pos(51.5) + '%;background:#dbeafe"></div><div style="width:' + (pos(71.5) - pos(51.5)) + '%;background:#dcfce7"></div><div style="flex:1;background:#fee2e2"></div></div>'
+      + '<div style="position:relative;height:0"><div style="position:absolute;left:calc(' + pos(tot) + '% - 8px);top:-14px;width:16px;height:16px;border-radius:50%;background:' + B.color + ';border:2px solid #fff;box-shadow:0 0 0 1px ' + B.color + '"></div></div>'
+      + '<div style="display:flex;justify-content:space-between;font-size:10.5px;color:#64748b;margin-top:8px"><span>30 · muy controlado (≤ 51)</span><span>habitual (52-71)</span><span>alta (≥ 72) · 120</span></div>'
+      + '<div style="font-size:13px;font-weight:800;color:' + B.color + ';margin-top:8px">' + tot + ' · ' + B.label + '</div>');
+    html += card(tit('Subescalas', 'suma de sus frases; más alto = más impulsivo')
+      + BARRATT_SUB.map(function(d){
+          var v = b[d.k]; if (v == null) return '';
+          var pc = Math.max(0, Math.min(100, (v - d.min) / (d.max - d.min) * 100)), n = b._n && b._n[d.k], tot2 = d.k === 'AT' ? 8 : 11;
+          return '<div style="margin-bottom:14px"><div style="display:flex;justify-content:space-between;gap:8px;margin-bottom:5px"><strong style="font-size:13px;color:#1e293b">' + d.nombre + '</strong>'
+            + '<span style="font-size:12px;font-weight:800;color:#9a3412">' + Math.round(v) + ' <span style="font-weight:600;color:#94a3b8">de ' + d.min + ' a ' + d.max + '</span></span></div>'
+            + '<div style="height:8px;border-radius:4px;background:#f1f5f9"><div style="height:8px;border-radius:4px;width:' + pc + '%;background:#ea580c"></div></div>'
+            + '<div style="font-size:11.5px;color:#64748b;margin-top:4px">' + d.desc + '</div>'
+            + (n && n < tot2 ? '<div style="font-size:11px;color:#92400e;margin-top:3px">Respondió ' + n + ' de ' + tot2 + ' frases.</div>' : '') + '</div>';
+        }).join(''));
+    var ct = _barrattContraste(b, s.gonogo);
+    if (ct) {
+      var col = ct.tipo === 'coincide_riesgo' ? '#b91c1c' : ct.tipo === 'coincide_ok' ? '#15803d' : '#b45309';
+      html += card(tit('Contraste con la tarea Go/No-Go') + '<div style="font-size:12.5px;line-height:1.6;color:' + col + '">' + ct.txt + '</div>');
+    } else if (!s.gonogo) {
+      html += card(tit('Contraste con la tarea Go/No-Go') + '<div style="font-size:12.5px;line-height:1.6;color:#64748b">No rindió la tarea Go/No-Go: el resultado se apoya solo en la autodescripción.</div>');
+    }
+    html += card(tit('Para la entrevista') + '<div style="font-size:12.5px;color:#334155;line-height:1.55">' + B.q + '</div>');
+  }
+  html += '<div style="font-size:11px;color:#94a3b8;line-height:1.55">Escala de Impulsividad de Barratt, versión 11 (Patton, Stanford y Barratt, 1995): 30 frases de 1 a 4, tres subescalas de segundo orden. Bandas del total según Stanford y otros (2009). Traducción propia, sin normas chilenas. Es una autodescripción: en selección puede subestimarse la impulsividad.</div>';
   return html;
 }
 
@@ -10192,7 +10321,7 @@ function _bartReportHtml(c, g) {
 //  nivel de integridad, incidentes, estilo DISC, dictamen y seguimiento.
 //  Se usa en la ficha, en la tabla de candidatos y en los Pendientes de Candidatos.
 // ═══════════════════════════════════════════════════════════
-var _MIRADA_ORDEN = ['integridad','dc0','matrices','pai','disc','pf16','ipip_lt','situacional','vigilancia','comprension','normativa_ohs','gonogo','bart'];
+var _MIRADA_ORDEN = ['integridad','dc0','matrices','pai','disc','pf16','ipip_lt','situacional','vigilancia','comprension','normativa_ohs','gonogo','bart','barratt'];
 
 // Filas de aptitud del candidato (puntaje frente al mínimo del cargo)
 function _aptRowsDe(c) {
@@ -10206,7 +10335,7 @@ function _aptRowsDe(c) {
   var tids = _MIRADA_ORDEN.filter(function(t){ return tests.indexOf(t) !== -1 && s[t]; });
   tids.forEach(function(tid) {
     // DISC y Personalidad laboral son descriptivos: no se comparan con mínimos
-    if (tid === 'disc' || tid === 'pf16' || tid === 'ipip_lt') return;
+    if (tid === 'disc' || tid === 'pf16' || tid === 'ipip_lt' || tid === 'barratt') return;
     var idSec = ideal[tid]; if (!idSec) return;
     var ts = s[tid] || {};
     if (idSec.min !== undefined) {
@@ -10504,7 +10633,7 @@ function buildReportHtml(c, withClose) {
           lo:'Baja motivación laboral aparente. Puede mostrar dificultades para mantenerse comprometido/a con las tareas, especialmente en períodos sin reconocimiento o variedad.' },
   };
 
-  var TAB_ORDER = ['integridad','dc0','matrices','pai','disc','pf16','ipip_lt','situacional','vigilancia','comprension','normativa_ohs','gonogo','bart'];
+  var TAB_ORDER = ['integridad','dc0','matrices','pai','disc','pf16','ipip_lt','situacional','vigilancia','comprension','normativa_ohs','gonogo','bart','barratt'];
   var completedTests = TAB_ORDER.filter(function(tid){ return tests.indexOf(tid) !== -1 && s[tid]; });
   var _ideal = PERFIL_IDEAL[c.perfil] || null;
   var firstTab = completedTests.length ? 'resumen' : '';
@@ -10559,8 +10688,8 @@ function buildReportHtml(c, withClose) {
   // El punto de color resume el resultado: aptitud frente al mínimo del cargo e
   // integridad según su nivel. DISC y 16PF no llevan punto (son descriptivas).
   var _TAB_CORTO = { resumen:'Resumen', integridad:'Integridad', dc0:'Aptitud cognitiva', matrices:'Razonamiento no verbal', situacional:'Juicio situacional', vigilancia:'Vigilancia',
-                     comprension:'Comprensión', normativa_ohs:'Normativa OHS', gonogo:'Control de impulsos', bart:'Control del riesgo', disc:'DISC', pf16:'Personalidad laboral', ipip_lt:'Liderazgo y templanza', pai:'Ajuste laboral', entrevista:'Entrevista', referencias:'Referencias' };
-  var _TAB_GRUPOS = [ ['', ['resumen']], ['Integridad', ['integridad']], ['Aptitud', ['dc0','matrices','situacional','vigilancia','comprension','normativa_ohs','gonogo','bart']],
+                     comprension:'Comprensión', normativa_ohs:'Normativa OHS', gonogo:'Control de impulsos', bart:'Control del riesgo', barratt:'Impulsividad (Barratt)', disc:'DISC', pf16:'Personalidad laboral', ipip_lt:'Liderazgo y templanza', pai:'Ajuste laboral', entrevista:'Entrevista', referencias:'Referencias' };
+  var _TAB_GRUPOS = [ ['', ['resumen']], ['Integridad', ['integridad']], ['Aptitud', ['dc0','matrices','situacional','vigilancia','comprension','normativa_ohs','gonogo','bart','barratt']],
                       ['Personalidad', ['disc','pf16','ipip_lt','pai']], ['', ['entrevista']], ['', ['referencias']] ];
   var _tabDot = function(tid) {
     if (tid === 'entrevista') { var bb = _evBanda(_evPromedio(_evCompsDe(_evUlt))); return bb ? bb.color : ''; }
@@ -10952,6 +11081,12 @@ function buildReportHtml(c, withClose) {
       + _ipipReportHtml(c, s.ipip_lt, s) + '</div>';
   }
 
+  // ── Impulsividad (Barratt) ──
+  if (s.barratt && completedTests.indexOf('barratt') !== -1) {
+    html += '<div class="rpt-tab-panel" id="rpt-panel-barratt" style="display:' + (firstTab === 'barratt' ? 'flex' : 'none') + ';flex-direction:column;gap:14px">'
+      + _barrattReportHtml(c, s.barratt, s) + '</div>';
+  }
+
   // ── Control de impulsos ──
   if (s.gonogo && completedTests.indexOf('gonogo') !== -1) {
     html += '<div class="rpt-tab-panel" id="rpt-panel-gonogo" style="display:' + (firstTab === 'gonogo' ? 'flex' : 'none') + ';flex-direction:column;gap:14px">'
@@ -11201,7 +11336,7 @@ function renderWikiTab() {
     '🧬 Tests de Personalidad': ['pai','disc','pf16','ipip_lt'],
     '💡 Tests Situacionales': ['situacional','vigilancia'],
     '📐 Conocimiento e integridad': ['normativa_ohs','integridad'],
-    '🎯 Control de impulsos': ['gonogo','bart'],
+    '🎯 Control de impulsos': ['gonogo','bart','barratt'],
   };
   var WIKI_GROUP_DESC = {
     '🧠 Tests Cognitivos': 'Miden capacidades intelectuales, velocidad de procesamiento y comprensión procedimental.',
@@ -11332,6 +11467,17 @@ function renderWikiTab() {
       ],
       scoring: 'Cada dimensión se calcula como promedio de sus 4 ítems (escala 1-5), normalizado a 0-100. Incluye ítems inversos para control de aquiescencia. Clasificación: Muy Bajo (0-19), Bajo (20-39), Medio (40-59), Alto (60-79), Muy Alto (80-100). No hay puntaje "bueno" o "malo" universal — el perfil óptimo depende del cargo.',
       reference: 'Desarrollo propio. Las cinco dimensiones se inspiran en los factores globales de personalidad descritos en la literatura (Cattell; Conn & Rieke, 1994); no reproduce ítems ni normas de instrumentos comerciales.',
+    },
+    barratt: {
+      icon: '⚖️', name: 'Impulsividad (Barratt, BIS-11)', category: 'Conducta', items: 30, time: '5 min', format: 'Frecuencia, 1-4',
+      description: 'Escala de Impulsividad de Barratt, versión 11. La persona indica con qué frecuencia le ocurre cada frase (raramente o nunca, ocasionalmente, a menudo, siempre o casi siempre). Once frases están invertidas. Pensada para la acreditación de control de impulsos (SPD), junto con la tarea Go/No-Go. El candidato la ve como "Cómo actúas".',
+      dimensions: [
+        { key:'AT', name:'Atencional', desc:'8 frases (8-32). Dificultad para sostener la atención y pensamientos que se aceleran o se cruzan.' },
+        { key:'MO', name:'Motora', desc:'11 frases (11-44). Actuar en el momento sin detenerse a pensar; cambios frecuentes de trabajo, casa o compras impulsivas.' },
+        { key:'NP', name:'No planificada', desc:'11 frases (11-44). Poca planificación y orientación al presente más que al futuro.' },
+      ],
+      scoring: 'Lo calcula el servidor: suma de las 30 frases (invertidas 5 − respuesta), total de 30 a 120; más alto = más impulsivo. Bandas de lectura del total: ≥ 72 impulsividad alta, 52-71 rango habitual, ≤ 51 muy controlado (en selección puede indicar deseabilidad social). También se informa el control del impulso de 0 a 100. Si faltan frases, se proyecta al total. Si responde lo mismo en todo, no es interpretable. Por ahora es descriptiva: no se compara con un mínimo del cargo.',
+      reference: 'Patton, J. H., Stanford, M. S. y Barratt, E. S. (1995). Factor structure of the Barratt Impulsiveness Scale. Journal of Clinical Psychology, 51, 768-774. Bandas: Stanford y otros (2009), Personality and Individual Differences, 47, 385-395. Traducción propia al español, sin normas chilenas.',
     },
     ipip_lt: {
       icon: '🧭', name: 'Liderazgo y templanza (IPIP)', category: 'Personalidad', items: 22, time: '3 min', format: 'Qué tan bien me describe, 1-5',
@@ -11503,7 +11649,7 @@ function renderBateriaTab() {
     '📐 Conocimiento Técnico':         ['normativa_ohs'],
     '🧭 Integridad laboral':          ['integridad'],
     '🎭 Perfil Conductual':    ['disc','pf16','ipip_lt'],
-    '🎯 Control de impulsos':  ['gonogo','bart'],
+    '🎯 Control de impulsos':  ['gonogo','bart','barratt'],
   };
 
   var TEST_GROUP_DESC = {
@@ -11524,6 +11670,7 @@ function renderBateriaTab() {
     pai:'Estabilidad emocional, adaptación, normas, estrés, integridad y motivación en el trabajo.',
     disc:'Dominancia, Influencia, Estabilidad, Cumplimiento.',
     pf16:'Extraversión, ajuste emocional, dureza, independencia y autocontrol.',
+    barratt:'30 frases, ~5 min. Escala de Impulsividad de Barratt (BIS-11): total y subescalas atencional, motora y no planificada. Se contrasta con la tarea Go/No-Go. El candidato la ve como "Cómo actúas".',
     ipip_lt:'22 ítems, ~3 min. Escalas IPIP de dominio público: Liderazgo y Templanza ante la presión. Descriptiva. El candidato la ve como "Cómo te describes".',
     situacional:'Escenarios laborales con opciones de respuesta.',
     vigilancia:'Protocolos y detección de irregularidades.',
@@ -11623,7 +11770,7 @@ function renderBateriaTab() {
 
   // ── Sección de tiempos configurables ──
   // Mismos nombres e íconos que la batería (las tareas de reacción y globos tienen duración fija)
-  var TM_TEST_ORDER = ['dc0','comprension','matrices','situacional','vigilancia','normativa_ohs','integridad','pai','disc','pf16','ipip_lt'].map(function(id){
+  var TM_TEST_ORDER = ['dc0','comprension','matrices','situacional','vigilancia','normativa_ohs','integridad','pai','disc','pf16','ipip_lt','barratt'].map(function(id){
     return { id:id, label: id === 'integridad' ? 'Integridad laboral' : TESTS_META[id].name, icon: TESTS_META[id].icon };
   });
   var tmTotal = TM_TEST_ORDER.reduce(function(a, t){ return a + (TM_MINS_CONFIG[t.id] || TM_MINS_DEFAULTS[t.id] || 4); }, 0) + 2;
@@ -12304,7 +12451,7 @@ async function downloadPdfReport(id) {
 
   const fname = (c.nombre + '_' + c.apellido + '_Informe').replace(/\s+/g, '_');
   // Mismo orden que las pestañas del informe
-  const _orden = ['resumen','integridad','dc0','matrices','situacional','vigilancia','comprension','normativa_ohs','gonogo','bart','pai','disc','pf16','ipip_lt','entrevista','referencias'];
+  const _orden = ['resumen','integridad','dc0','matrices','situacional','vigilancia','comprension','normativa_ohs','gonogo','bart','barratt','pai','disc','pf16','ipip_lt','entrevista','referencias'];
   let reportOrdenado = reportBody;
   try {
     const tmp = document.createElement('div'); tmp.innerHTML = reportBody;
@@ -15587,9 +15734,10 @@ function _rsResultados(c, m) {
   if (s.bart && s.bart.valido === false) h += '<div class="rs-fila" onclick="_fichaVerPrueba(\'bart\')"><span class="rs-nom">Control del riesgo</span><span class="rs-desc">No interpretable</span></div>';
   if (m.integ) h += '<div class="rs-fila" onclick="_fichaVerPrueba(\'integridad\')"><span class="rs-nom">Integridad laboral</span><span class="rs-desc">' + _integNivelBadge(s.integridad) + '</span></div>';
   if (m.disc) h += '<div class="rs-fila" onclick="_fichaVerPrueba(\'disc\')"><span class="rs-nom">Estilo DISC</span><span class="rs-desc">' + htmlEsc(m.disc === 'Perfil equilibrado' ? m.disc : 'Predomina ' + m.disc) + ' <em>· descriptivo</em></span></div>';
+  if (s.barratt) h += '<div class="rs-fila" onclick="_fichaVerPrueba(\'barratt\')"><span class="rs-nom">Impulsividad (Barratt)</span><span class="rs-desc">' + htmlEsc(_barrattResumen(s.barratt)) + '</span></div>';
   if (s.ipip_lt) h += '<div class="rs-fila" onclick="_fichaVerPrueba(\'ipip_lt\')"><span class="rs-nom">Liderazgo y templanza</span><span class="rs-desc">' + htmlEsc(_ipipResumen(s.ipip_lt)) + ' <em>· descriptivo</em></span></div>';
   if (s.pf16) h += '<div class="rs-fila" onclick="_fichaVerPrueba(\'pf16\')"><span class="rs-nom">Personalidad laboral</span><span class="rs-desc">Ver perfil <em>· descriptivo</em></span></div>';
-  if (!m.apt.length && !m.integ && !m.disc && !s.pf16 && !s.ipip_lt) h += '<div class="rs-vacio">Sin pruebas con resultado.</div>';
+  if (!m.apt.length && !m.integ && !m.disc && !s.pf16 && !s.ipip_lt && !s.barratt) h += '<div class="rs-vacio">Sin pruebas con resultado.</div>';
   var extra = _avisosCompactosHtml(s, true);   // la integridad ya tiene su fila
   if (extra) h += '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px">' + extra + '</div>';
   return h + '</div>';
@@ -15658,6 +15806,10 @@ function _rsPreguntasEstilo(c) {
     _rsPfDims(c, s).filter(function(x){ return (x.z === 'alto' || x.z === 'bajo') && x.d.preguntas && x.d.preguntas[x.z]; }).slice(0, 2).forEach(function(x) {
       out.push({ tag:x.d.polos[x.z === 'alto' ? 1 : 0], col:'#d97706', q:x.d.preguntas[x.z] });
     });
+  }
+  if (s.barratt && !s.barratt._plano && BARRATT_BANDA[_barrattBanda(s.barratt)]) {
+    var _bz = _barrattBanda(s.barratt);
+    out.push({ tag:'Impulsividad ' + BARRATT_BANDA[_bz].label.toLowerCase(), col:'#9a3412', q:BARRATT_BANDA[_bz].q });
   }
   if (s.ipip_lt && !s.ipip_lt._plano) {
     _IPIP_DIMS.forEach(function(k) {
@@ -17903,7 +18055,7 @@ function _segAnalisisHtml(cands) {
   // Puntajes según resultado
   var grupos = { exito:[], fracaso:[] };
   conSeg.forEach(function(c){ var r = _segResultado(c.scores._seguimiento); if (grupos[r]) grupos[r].push(c); });
-  var filas = [['situacional','Juicio situacional'], ['vigilancia','Aptitud de vigilancia'], ['comprension','Comprensión de instrucciones'], ['normativa_ohs','Normativa OHS'], ['dc0','Aptitud cognitiva'], ['gonogo','Control de impulsos'], ['bart','Control del riesgo'], ['ipip_lt.LI','Liderazgo (IPIP)'], ['ipip_lt.TE','Templanza (IPIP)']];
+  var filas = [['situacional','Juicio situacional'], ['vigilancia','Aptitud de vigilancia'], ['comprension','Comprensión de instrucciones'], ['normativa_ohs','Normativa OHS'], ['dc0','Aptitud cognitiva'], ['gonogo','Control de impulsos'], ['bart','Control del riesgo'], ['ipip_lt.LI','Liderazgo (IPIP)'], ['ipip_lt.TE','Templanza (IPIP)'], ['barratt.total','Impulsividad (Barratt, total)']];
   var media = function(lista, tid){ var v = lista.map(function(c){ var p = tid.split('.'), t = c.scores[p[0]]; return t ? (p[1] ? (t._plano ? null : t[p[1]]) : tid === 'dc0' ? t.total : t.pct) : null; }).filter(function(x){ return typeof x === 'number'; });
     return v.length ? { m:Math.round(v.reduce(function(a, b){ return a + b; }, 0) / v.length), n:v.length } : null; };
   var tabla = filas.map(function(f){
