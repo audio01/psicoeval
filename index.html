@@ -6505,7 +6505,7 @@ async function _vacGuardarForm(id) {
 // Al subir: se lee en este computador, se muestran los cambios y se guardan solo al confirmar.
 var _XLSX_LIB = ['https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js', 'sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw', 'XLSX'];
 var _VAC_COLS = ['Instalación', 'Activo', 'Comuna', 'Direccion', 'Link Mapa', 'Jornada', 'Turno', 'Cargo', 'Horario', 'Total Líquido', 'Colación', 'Comentario', 'Certificado', 'Residencia', 'Otros beneficios', 'Cupos', 'ID'];
-var _VAC_TURNO_XL = { '4x4_rotativo':['Rotativo', '4x4'], '4x4_dia':['Día', '4x4'], '4x4_noche':['Noche', '4x4'], '7x7_noche':['Noche', '7x7'], '6x1':['', '6x1'] };
+var _VAC_TURNO_XL = { '4x4_rotativo':['Rotativo', '4x4'], '4x4_dia':['Día', '4x4'], '4x4_noche':['Noche', '4x4'], '7x7_noche':['Noche', '7x7'], '6x1':['', '6x1'], '5x2':['', '5x2'] };
 function _vacNorm(t) { return String(t == null ? '' : t).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim(); }
 function _vacLimpio(t) { return String(t == null ? '' : t).replace(/\s+/g, ' ').trim(); }
 // Jornada (Día / Noche / Rotativo) + sistema (4x4, 5x2…) → clave de turno del panel
@@ -6513,7 +6513,7 @@ function _vacTurnoDe(jornada, sistema) {
   var j = _vacNorm(jornada).replace(/\s/g, ''), t = _vacNorm(sistema).replace(/\s/g, '');
   if (/^\d+x\d+$/.test(j) && !/^\d+x\d+$/.test(t)) { var x = j; j = t; t = x; }   // columnas invertidas
   var jd = /^dia/.test(j) ? 'día' : /^noche/.test(j) ? 'noche' : /^rotativ/.test(j) ? 'rotativo' : j;
-  var k = { '4x4|rotativo':'4x4_rotativo', '4x4|día':'4x4_dia', '4x4|noche':'4x4_noche', '7x7|noche':'7x7_noche', '6x1|':'6x1' }[t + '|' + jd];
+  var k = { '4x4|rotativo':'4x4_rotativo', '4x4|día':'4x4_dia', '4x4|noche':'4x4_noche', '7x7|noche':'7x7_noche', '6x1|':'6x1', '5x2|':'5x2' }[t + '|' + jd];
   if (k) return { turno: k, turno_otra: '' };
   var otra = [t, jd].filter(Boolean).join(' ');
   return otra ? { turno: 'otra', turno_otra: otra.slice(0, 60) } : { turno: '', turno_otra: '' };
@@ -15600,6 +15600,7 @@ function _renderDrawerHeader(c) {
     // Descarte rápido: abre la ventana del motivo (obligatorio) sin bajar hasta Etapa del proceso
     + (S.role === 'admin' && !_esCierre(etapa) ? '<button class="dh-pdf dh-desc" onclick="drawerSetEtapa(\'' + c.id + '\',\'descartado\')" title="Descartar (pide el motivo)"><svg class="ico"><use href="#i-x"/></svg>Descartar</button>' : '')
     + (c.estado === 'completed' && S.role === 'admin' ? '<button class="dh-pdf" onclick="abrirInformeRH(\'' + c.id + '\')" title="Informe RH (formato R-GP-054)"><svg class="ico"><use href="#i-doc"/></svg>RH<span class="dh-pdf-t"> · Informe</span></button>' : '')
+    + (c.estado === 'completed' && S.role === 'admin' && c.scores && (c.scores.barratt || c.scores.gonogo) ? '<button class="dh-pdf" onclick="abrirCertificado(\'' + c.id + '\')" title="Certificado de control de impulsos (Barratt y Go/No-Go)"><svg class="ico"><use href="#i-shield"/></svg>Certificado</button>' : '')
     + (c.estado === 'completed' ? '<button class="dh-pdf" onclick="downloadPdfReport(\'' + c.id + '\')" title="Descargar el informe en PDF"><svg class="ico"><use href="#i-down"/></svg>PDF</button>' : '')
     + (S.role === 'admin' && (c.telefono || c.email) ? '<button class="dh-pdf" onclick="contactoAgregar(\'' + c.id + '\')" title="Agregar a contactos (Google o celular)"><svg class="ico"><use href="#i-user"/></svg>Contacto</button>' : '') + '</div>'
     + '<button onclick="closeCandDrawer()" class="dh-close" title="Cerrar (Esc)" aria-label="Cerrar"><svg class="ico"><use href="#i-x"/></svg></button>'
@@ -18330,7 +18331,7 @@ function _rhListaD(d, c) {
   });
 }
 var _RH_NIVELES = ['Alto', 'Medio', 'Bajo'];
-var _RH_JORNADAS = [['4x4_rotativo','4x4 rotativo'], ['4x4_dia','4x4 día'], ['4x4_noche','4x4 noche'], ['7x7_noche','7x7 noche'], ['6x1','6x1'], ['otra','Otra']];
+var _RH_JORNADAS = [['4x4_rotativo','4x4 rotativo'], ['4x4_dia','4x4 día'], ['4x4_noche','4x4 noche'], ['7x7_noche','7x7 noche'], ['6x1','6x1'], ['5x2','5x2'], ['otra','Otra']];
 // Niveles ideales: los define el psicólogo según su organización. Se recuerdan por cargo
 // en este computador para no tener que ingresarlos de nuevo en el siguiente informe.
 function _rhCargoBase(c) { return c.cargo || (PERFIL_META[c.perfil] || {}).label || ''; }
@@ -18728,6 +18729,226 @@ function _rhSugerencias(c) {
   };
 }
 
+// ── Certificado de control de impulsos (Barratt + Go/No-Go) ──
+// Botón «Certificado» junto a «RH · Informe». El criterio de apto es editable y se recuerda en este
+// computador; el resultado propuesto se puede cambiar antes de generar el PDF.
+var _CERT_CRIT_DEF = { barratt_max: 71, gonogo_min: 80 };
+var _CERT_LS = 'psicoeval_cert_criterio';
+function _certCriterio(c) {
+  var g = {}; try { g = JSON.parse(localStorage.getItem(_CERT_LS) || '{}') || {}; } catch(e) {}
+  var cfg = (PERFIL_IDEAL[c && c.perfil] || {}).gonogo;
+  var num = function(v, def){ var n = v == null || v === '' ? NaN : Number(v); return isFinite(n) ? n : def; };
+  return { barratt_max: num(g.barratt_max, _CERT_CRIT_DEF.barratt_max),
+           gonogo_min: num(g.gonogo_min, cfg && cfg.min != null ? cfg.min : _CERT_CRIT_DEF.gonogo_min) };
+}
+// Resultado frente al criterio. Barratt: total ≤ máximo. Go/No-Go: control de respuesta ≥ mínimo.
+// Si falta una prueba o no es interpretable, queda «pendiente» (no se propone apto ni no apto).
+function _certVeredicto(s, crit) {
+  s = s || {};
+  var b = s.barratt, g = s.gonogo;
+  var bv = b && !b._plano && b.total != null ? Math.round(b.total) : null;
+  var gv = g && g.valido !== false && g.pct != null ? Math.round(g.pct) : null;
+  var bOk = bv == null ? null : bv <= crit.barratt_max;
+  var gOk = gv == null ? null : gv >= crit.gonogo_min;
+  var falta = [];
+  if (bOk == null) falta.push(b && b._plano ? 'Barratt (respuestas planas)' : 'Barratt');
+  if (gOk == null) falta.push(g && g.valido === false ? 'Go/No-Go (no interpretable)' : 'Go/No-Go');
+  return { bv: bv, gv: gv, bOk: bOk, gOk: gOk, falta: falta, auto: falta.length ? 'pendiente' : (bOk && gOk ? 'apto' : 'no_apto') };
+}
+var _certCand = null;
+function _certTablaHtml(v, crit) {
+  var fila = function(nombre, val, crt, ok) {
+    var t = ok == null ? '<span style="color:#64748b">Sin dato</span>' : ok ? '<strong style="color:#15803d">Cumple</strong>' : '<strong style="color:#b91c1c">No cumple</strong>';
+    return '<tr><td>' + nombre + '</td><td>' + (val == null ? '—' : val) + '</td><td>' + crt + '</td><td>' + t + '</td></tr>';
+  };
+  return '<table class="rh-tbl"><thead><tr><th>Prueba</th><th>Resultado</th><th>Criterio</th><th>Evaluación</th></tr></thead><tbody>'
+    + fila('Impulsividad', v.bv == null ? null : v.bv + ' de 120', 'hasta ' + crit.barratt_max, v.bOk)
+    + fila('Control de respuesta ante estímulos', v.gv == null ? null : v.gv + ' %', 'desde ' + crit.gonogo_min + ' %', v.gOk)
+    + '</tbody></table>';
+}
+var _CERT_FIRMANTE_LS = 'psicoeval_cert_firmante';
+function _certFirmante() { try { return JSON.parse(localStorage.getItem(_CERT_FIRMANTE_LS) || '{}') || {}; } catch(e) { return {}; } }
+// Función que se certifica, en el texto del cargo base: «SUPERVISOR DE SEGURIDAD PRIVADA»
+// Línea del registro: «N° de registro Superintendencia de Salud: 123456» (acepta que escriban solo el número o «N° registro SS. 123456»)
+function _certRegistroTxt(v) {
+  var m = String(v || '').match(/(\d[\d.\-]*)\s*$/);
+  return m ? 'N° de registro Superintendencia de Salud: ' + m[1] : '';
+}
+function _certFuncion(c) {
+  var b = _perfilBase((c && c.perfil) || 'guardia');
+  if (b === 'supervisor') return 'supervisor de seguridad privada';
+  if (b === 'guardia') return 'guardia de seguridad privada';
+  return String((PERFIL_META[c.perfil] || {}).label || c.cargo || '').toLowerCase();
+}
+var _CERT_MESES = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+// «03/12/2026» → «03 de diciembre de 2026»
+function _certFechaLarga(t) {
+  var m = String(t || '').match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})$/);
+  return m && _CERT_MESES[+m[2] - 1] ? ('0' + m[1]).slice(-2) + ' de ' + _CERT_MESES[+m[2] - 1] + ' de ' + m[3] : String(t || '');
+}
+// Vence a los 6 meses de la emisión: «03/12/2026» → «03 de junio de 2027» (31/08 → 28/02, al último día del mes)
+function _certVence(t) {
+  var m = String(t || '').match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})$/); if (!m) return '';
+  var d = +m[1], mes = +m[2] - 1 + 6, a = +m[3] + Math.floor(mes / 12); mes = mes % 12;
+  var ult = new Date(a, mes + 1, 0).getDate();
+  return ('0' + Math.min(d, ult)).slice(-2) + ' de ' + _CERT_MESES[mes] + ' de ' + a;
+}
+// Texto del certificado: cada párrafo es una lista de tramos {t, b}; b = negrita en lo más importante.
+// Redacción acotada a lo que se evalúa (control de impulsos) y al momento de la evaluación.
+function _certTextos(d) {
+  var f = d.trato === 'Sra.', ev = f ? 'la evaluada' : 'el evaluado';
+  var dom = d.comuna ? ', ' + (f ? 'domiciliada' : 'domiciliado') + ' en ' + d.comuna : '';
+  var T = function(t, b){ return { t: t, b: !!b }; };
+  return [
+    [T('Por el presente el psicólogo que suscribe certifica:')],
+    [T('Que con fecha '), T(_certFechaLarga(d.fecha), 1), T(', se ha evaluado ' + (f ? 'a la ' : 'al ') + d.trato + ' '), T(d.nombre, 1), T((d.rut ? ' Rut: ' + d.rut : '') + (d.nac ? ', de nacionalidad ' + d.nac : '') + dom
+      + '. De acuerdo con los resultados de la evaluación aplicada, '),
+     d.apto ? T('no se observan indicadores que contraindiquen su desempeño en materia de control de impulsos', 1) : T('se observan indicadores que contraindican su desempeño en materia de control de impulsos', 1), T('.')],
+    d.apto ? [T('En base a lo anterior, al momento de la evaluación ' + ev + ' '), T('presenta condiciones psíquicas compatibles', 1), T(' con el desempeño de funciones como ' + d.funcion + '.')]
+           : [T('En base a lo anterior, al momento de la evaluación ' + ev + ' '), T('presenta condiciones psíquicas no compatibles', 1), T(' con el desempeño de funciones como ' + d.funcion + ', en consideración al control de impulsos.')],
+    [T('Se expende el presente certificado a solicitud del interesado para ser presentado donde estime conveniente.')],
+    [T('Fecha de emisión: '), T(_certFechaLarga(d.emision), 1), T('. El presente certificado tiene una vigencia de '), T('6 meses', 1), T(', hasta el '), T(_certVence(d.emision), 1), T('.')]
+  ];
+}
+async function abrirCertificado(id) {
+  var all = await getDB();
+  var c = all.find(function(x){ return x.id === id; }); if (!c) return;
+  _certCand = c;
+  var crit = _certCriterio(c), v = _certVeredicto(c.scores, crit), fm = _certFirmante();
+  var hoy = new Date().toLocaleDateString('es-CL', { day:'2-digit', month:'2-digit', year:'numeric' }).replace(/-/g, '/');
+  var nom = ((c.nombre || '') + ' ' + (c.apellido || '')).trim();
+  var sec = function(t){ return '<div class="rh-sec">' + t + '</div>'; };
+  var inp = function(id, lbl, val, ph){ return '<div class="field"><label>' + lbl + '</label><input id="cert-' + id + '" class="rh-in" value="' + htmlEsc(val || '') + '" placeholder="' + (ph || '') + '"></div>'; };
+  var chip = function(val, txt, on){ return '<label class="reg-chip"><input type="radio" name="cert-res" value="' + val + '"' + (on ? ' checked' : '') + ' onchange="this.closest(\'.rh-box\').setAttribute(\'data-manual\',\'1\')"><span>' + txt + '</span></label>'; };
+  var ov = document.createElement('div');
+  ov.id = 'cert-overlay'; ov.className = 'rh-ov';
+  ov.innerHTML = '<div class="rh-box" data-manual="">'
+    + '<div class="rh-top"><div><div style="font-size:17px;font-weight:800;letter-spacing:-.02em">Certificado de control de impulsos</div>'
+    + '<div style="font-size:12px;color:var(--ink3)">' + htmlEsc(nom) + '</div></div>'
+    + '<button class="dh-close" title="Cerrar" aria-label="Cerrar" onclick="document.getElementById(\'cert-overlay\').remove()"><svg class="ico"><use href="#i-x"/></svg></button></div>'
+    + '<div class="rh-body">'
+    + sec('Criterio de apto')
+    + '<div class="rh-grid2"><div class="field"><label>Barratt: total máximo (de 30 a 120)</label><input id="cert-bmax" class="rh-in" type="number" min="30" max="120" value="' + crit.barratt_max + '" oninput="_certRefrescar()"></div>'
+    + '<div class="field"><label>Go/No-Go: control de respuesta mínimo (%)</label><input id="cert-gmin" class="rh-in" type="number" min="0" max="100" value="' + crit.gonogo_min + '" oninput="_certRefrescar()"></div></div>'
+    + '<div style="font-size:11.5px;color:var(--ink4);margin:-4px 0 6px">Criterio provisional: Barratt bajo la banda de impulsividad alta (72 o más) y Go/No-Go de 80 % o más. Se recuerda en este computador. Los puntajes no salen en el certificado.</div>'
+    + sec('Resultados')
+    + '<div id="cert-tabla">' + _certTablaHtml(v, crit) + '</div>'
+    + '<div id="cert-aviso" style="font-size:12.5px;margin:6px 0"></div>'
+    + sec('Resultado del certificado')
+    + '<div class="reg-chips" id="cert-res">' + chip('apto', 'Apto', v.auto === 'apto') + chip('no_apto', 'No apto', v.auto === 'no_apto') + '</div>'
+    + sec('Datos de la persona')
+    + '<div class="field"><label>Tratamiento</label><div class="reg-chips"><label class="reg-chip"><input type="radio" name="cert-trato" value="Sr." checked><span>Sr.</span></label><label class="reg-chip"><input type="radio" name="cert-trato" value="Sra."><span>Sra.</span></label></div></div>'
+    + '<div class="rh-grid2">' + inp('nombre', 'Nombre completo', nom) + inp('rut', 'RUT', c.rut) + '</div>'
+    + '<div class="rh-grid2">' + inp('nac', 'Nacionalidad', 'chilena') + inp('comuna', 'Domicilio (comuna)', c.comuna) + '</div>'
+    + '<div class="rh-grid2">' + inp('fecha', 'Fecha de evaluación', (_momentoTxt(c) || '').slice(0, 10).split('-').reverse().join('/') || hoy, 'dd/mm/aaaa') + inp('emision', 'Fecha de emisión (vigencia 6 meses)', hoy, 'dd/mm/aaaa') + '</div>'
+    + inp('funcion', 'Funciones como', _certFuncion(c))
+    + sec('Psicólogo que firma')
+    + '<div class="rh-grid2">' + inp('psico', 'Nombre', fm.psico) + inp('psico-rut', 'RUT', fm.rut) + '</div>'
+    + '<div class="rh-grid2">' + inp('titulo', 'Título', fm.titulo || 'Psicólogo') + inp('registro', 'N° de registro en la Superintendencia de Salud', fm.registro, 'Solo el número') + '</div>'
+    + inp('pie', 'Contacto al pie de la hoja', fm.pie, 'Teléfono – correo')
+    + '<div class="field" style="margin-top:8px"><label>Firma</label><div id="cert-firma" class="rh-firma"><span class="pdf-vacio">Cargando…</span></div></div>'
+    + '<div style="font-size:11.5px;color:var(--ink4)">Los datos del psicólogo se recuerdan en este computador; no se guardan en el servidor.</div>'
+    + '</div>'
+    + '<div class="rh-pie"><span style="margin-right:auto"></span><button class="rs-btn" onclick="document.getElementById(\'cert-overlay\').remove()">Cancelar</button>'
+    + '<button class="rs-btn prim" onclick="_certPdf()"><svg class="ico"><use href="#i-down"/></svg>Generar PDF</button></div>'
+    + '</div>';
+  document.body.appendChild(ov);
+  _certRefrescar();
+  _rhFirmaCargar().then(function(f){
+    var box = document.getElementById('cert-firma'); if (!box) return;
+    box.innerHTML = f ? '<img src="' + f.src + '" alt="Su firma">'
+      : '<span style="font-size:12px;color:var(--ink3)">Aún no ha cargado su firma: el certificado saldrá con la línea en blanco. Puede cargarla en Usuarios → Mi firma.</span>';
+    var p = document.getElementById('cert-psico'); if (p && !p.value && f && f.nombre) p.value = f.nombre;
+    var r = document.getElementById('cert-psico-rut'); if (r && !r.value && f && f.rut) r.value = f.rut;
+  });
+}
+async function _certPdf() {
+  var c = _certCand, crit = _certLeerCrit(), v = _certVeredicto(c.scores, crit);
+  var sel = document.querySelector('input[name="cert-res"]:checked');
+  var val = function(id){ return ((document.getElementById('cert-' + id) || {}).value || '').trim(); };
+  if (!sel) { toast('Elija el resultado del certificado: Apto o No apto', 'er'); return; }
+  if (!_certVence(val('emision')) || !_certVence(val('fecha'))) { toast('Escriba las fechas como dd/mm/aaaa', 'er'); return; }
+  if (!val('nombre') || !val('funcion') || !val('psico')) { toast('Complete el nombre de la persona, la función y el nombre del psicólogo', 'er'); return; }
+  // Decreto 209, art. 84 N° 2: el certificado debe consignar claramente el nombre completo y el RUT del profesional
+  if (!val('psico-rut') || !_certRegistroTxt(val('registro'))) { toast('El certificado debe llevar el RUT y el N° de registro del psicólogo (Registro Nacional de Prestadores Individuales de Salud)', 'er'); return; }
+  if (v.auto !== 'pendiente' && sel.value !== v.auto && !(await appConfirm('El criterio da <strong>' + (v.auto === 'apto' ? 'APTO' : 'NO APTO') + '</strong> y usted eligió <strong>' + (sel.value === 'apto' ? 'APTO' : 'NO APTO') + '</strong>. ¿Generar el certificado con su elección?'))) return;
+  if (v.auto === 'pendiente' && !(await appConfirm('Falta ' + v.falta.join(' y ') + '. ¿Generar el certificado de todas formas?'))) return;
+  try { localStorage.setItem(_CERT_LS, JSON.stringify(crit)); localStorage.setItem(_CERT_FIRMANTE_LS, JSON.stringify({ psico: val('psico'), rut: val('psico-rut'), titulo: val('titulo'), registro: val('registro'), pie: val('pie') })); } catch(e) {}
+  toast('Generando PDF…', 'ok');
+  try {
+    await _rhCargarLib(_RH_LIB_PDF);
+    var f = await _rhFirmaCargar();
+    var doc = _certArmarPdf({ apto: sel.value === 'apto', trato: (document.querySelector('input[name="cert-trato"]:checked') || {}).value || 'Sr.', nombre: val('nombre'), rut: val('rut'), nac: val('nac'), comuna: val('comuna'),
+      fecha: val('fecha'), emision: val('emision'), funcion: val('funcion').toLowerCase(), psico: val('psico'), psicoRut: val('psico-rut'), titulo: val('titulo'), registro: val('registro'), pie: val('pie'), firma: f });
+    doc.save((val('nombre') + ' Certificado.pdf').replace(/[\\/:*?"<>|]/g, ''));
+    toast('Certificado descargado ✓', 'ok');
+  } catch(e) { toast('No se pudo generar el PDF: ' + e.message, 'er'); }
+}
+// PDF con la disposición de su certificado en Word: título centrado, texto justificado en Times 12,
+// firma centrada con nombre, RUT, título y registro, y el contacto al pie.
+function _certArmarPdf(d) {
+  var J = new window.jspdf.jsPDF({ unit: 'mm', format: 'letter', compress: true });
+  var PW = 215.9, PH = 279.4, ML = 19, W = PW - 2 * ML, y = 40, LH = 12 * 0.3528 * 1.2;
+  var f = function(pt, b){ J.setFont('times', b ? 'bold' : 'normal'); J.setFontSize(pt); };
+  J.setTextColor(0);
+  f(20, true); J.text('CERTIFICADO', PW / 2, y, { align: 'center' }); y += 14;
+  f(12, false);
+  // Párrafo justificado, con tramos en negrita y sangría en la primera línea.
+  // Una palabra puede mezclar tramos (negrita seguida de punto o coma): se mantiene pegada.
+  var parrafo = function(segs, sangria) {
+    var words = [], glued = false; f(12, false); var esp = J.getTextWidth(' ');
+    segs.forEach(function(sg) {
+      sg.t.split(/(\s+)/).forEach(function(tok) {
+        if (!tok) return;
+        if (/^\s+$/.test(tok)) { glued = false; return; }
+        f(12, sg.b); var w = J.getTextWidth(tok);
+        if (glued && words.length) { var u = words[words.length - 1]; u.parts.push({ p: tok, b: sg.b, w: w }); u.w += w; }
+        else words.push({ parts: [{ p: tok, b: sg.b, w: w }], w: w });
+        glued = true;
+      });
+    });
+    var lines = [], cur = [], lw = 0;
+    words.forEach(function(wd) {
+      var ancho = W - (lines.length ? 0 : sangria);
+      if (cur.length && lw + esp + wd.w > ancho) { lines.push({ ws: cur, w: lw, ancho: ancho }); cur = []; lw = 0; }
+      lw += (cur.length ? esp : 0) + wd.w; cur.push(wd);
+    });
+    lines.push({ ws: cur, w: lw, last: true });
+    lines.forEach(function(l, i) {
+      var gaps = l.ws.length - 1, ex = !l.last && gaps ? (l.ancho - l.w) / gaps : 0, cx = ML + (i ? 0 : sangria);
+      l.ws.forEach(function(wd){ wd.parts.forEach(function(x){ f(12, x.b); J.text(x.p, cx, y); cx += x.w; }); cx += esp + ex; });
+      y += LH;
+    });
+    f(12, false); y += 3.5;
+  };
+  var t = _certTextos(d);
+  parrafo(t[0], 0); parrafo(t[1], 0); parrafo(t[2], 12.7); parrafo(t[3], 12.7); parrafo(t[4], 12.7);
+  // Firma
+  y += 14; var cx = PW / 2;
+  if (d.firma && d.firma.pdf) {
+    var w = Math.min(55, 18 * d.firma.ratio), h = w / d.firma.ratio;
+    J.addImage(d.firma.pdf, d.firma.fmt, cx - w / 2, y - h + 2, w, h);
+  }
+  J.text('_______________________________________', cx, y, { align: 'center' }); y += LH;
+  [d.psico, d.psicoRut, d.titulo, _certRegistroTxt(d.registro)].filter(Boolean).forEach(function(l){ J.text(l, cx, y, { align: 'center' }); y += LH; });
+  if (d.pie) { f(10, false); J.text(d.pie, ML + 6, PH - 22); }
+  return J;
+}
+
+function _certLeerCrit() {
+  var n = function(id, def){ var x = parseFloat((document.getElementById(id) || {}).value); return isFinite(x) ? x : def; };
+  return { barratt_max: n('cert-bmax', _CERT_CRIT_DEF.barratt_max), gonogo_min: n('cert-gmin', _CERT_CRIT_DEF.gonogo_min) };
+}
+function _certRefrescar() {
+  var crit = _certLeerCrit(), v = _certVeredicto(_certCand.scores, crit);
+  var t = document.getElementById('cert-tabla'); if (t) t.innerHTML = _certTablaHtml(v, crit);
+  var av = document.getElementById('cert-aviso');
+  if (av) av.innerHTML = v.auto === 'pendiente'
+    ? '<span style="color:#b45309"><strong>Pendiente:</strong> falta ' + v.falta.map(htmlEsc).join(' y ') + '. No se propone resultado; elíjalo usted o aplique la prueba.</span>'
+    : '<span style="color:' + (v.auto === 'apto' ? '#15803d' : '#b91c1c') + '"><strong>Según el criterio: ' + (v.auto === 'apto' ? 'APTO' : 'NO APTO') + '.</strong></span>';
+  var box = document.querySelector('#cert-overlay .rh-box');
+  if (box && !box.getAttribute('data-manual')) document.querySelectorAll('input[name="cert-res"]').forEach(function(r){ r.checked = r.value === v.auto; });
+}
 var _rhCand = null, _rhSinDato = {};
 async function abrirInformeRH(id) {
   var all = await getDB();
