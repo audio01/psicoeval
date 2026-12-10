@@ -13321,7 +13321,7 @@ async function renderCandidatesTable() { return _bdRender(); }
 //  (estilo base de datos de Notion). Las vistas guardadas se comparten con todos
 //  los usuarios del panel (clave 'vistas' de psicoeval_config, 18_vistas.sql).
 // ═══════════════════════════════════════════════════════════
-var _BD_PROPS = [['cargo','Cargo'], ['resultado','Resultado'], ['etapa','Etapa'], ['dictamen','Dictamen'], ['estado','Estado'], ['fecha','Fecha'], ['duracion','Duración'], ['comuna','Comuna'], ['canal','Llegó por'], ['informe','Informe RH'], ['invitacion','Invitación'], ['instalacion','Instalación'], ['experiencia','Experiencia'], ['largo','Trabajo más largo'], ['os10','Curso OS-10']];
+var _BD_PROPS = [['cargo','Cargo'], ['resultado','Resultado'], ['etapa','Etapa'], ['dictamen','Dictamen'], ['estado','Estado'], ['fecha','Fecha'], ['duracion','Duración'], ['comuna','Comuna'], ['canal','Llegó por'], ['informe','Informe RH'], ['invitacion','Invitación'], ['instalacion','Instalación'], ['experiencia','Experiencia'], ['largo','Trabajo más largo'], ['rotacion','Rotación'], ['os10','Curso OS-10']];
 var _BD_DEF = { vista:'tabla', filtros:{}, orden:'fecha_desc', agrupar:'', columnas:'etapa',
                 props:{ cargo:1, resultado:1, etapa:1, dictamen:1, estado:0, fecha:1, duracion:0, comuna:0, canal:0, informe:0, invitacion:0 } };
 var _BD_FIJAS = [
@@ -13487,19 +13487,25 @@ function _edadDe(c, hoy) {
 // ── Experiencia y curso OS-10 declarados al postular ──
 // Los registros antiguos guardaban solo un rango: se cuenta su mínimo y queda marcado como aproximado
 var _EXP_RANGO = { menos_6m:3, '6m_1a':6, '1_2a':12, '2_5a':24, mas_5a:60 };
-// { total, largo, aprox } en meses; null si no hay dato. [] = declaró no tener experiencia
+// Máximo de cada rango, para los filtros «o menos»
+var _EXP_TOPE = { menos_6m:6, '6m_1a':12, '1_2a':24, '2_5a':60, mas_5a:Infinity };
+// { total, largo, tope, cortos, trabajos, aprox } (meses; cortos = trabajos de menos de 1 año); null si no hay dato. [] = declaró no tener experiencia
 function _expDe(c) {
   var h = c && c.historial;
   if (!Array.isArray(h)) return null;
-  var total = 0, largo = 0, n = 0, aprox = false;
+  var total = 0, largo = 0, tope = 0, cortos = 0, n = 0, aprox = false;
   h.forEach(function(x) {
     if (!x) return;
-    var m = parseInt(x.duracion_meses, 10);
-    if (!(m >= 0)) { m = _EXP_RANGO[x.duracion]; if (m === undefined) return; aprox = true; }
-    n++; total += m; if (m > largo) largo = m;
+    var m = parseInt(x.duracion_meses, 10), max = m;
+    if (!(m >= 0)) { m = _EXP_RANGO[x.duracion]; if (m === undefined) return; max = _EXP_TOPE[x.duracion]; aprox = true; }
+    n++; total += m; tope += max; if (m > largo) largo = m; if (m < 12) cortos++;
   });
-  return n || !h.length ? { total: total, largo: largo, aprox: aprox } : null;
+  return n || !h.length ? { total: total, largo: largo, tope: tope, cortos: cortos, trabajos: n, aprox: aprox } : null;
 }
+// Rotación según los dos últimos trabajos declarados: alta = los dos duraron menos de 1 año;
+// media = uno duró menos de 1 año; baja = ninguno. '' = sin trabajos con duración
+var _ROT_META = { alta:['Alta', '#dc2626'], media:['Media', '#d97706'], baja:['Baja', '#16a34a'] };
+function _rotacionDe(c) { var x = _expDe(c); return !x || !x.trabajos ? '' : x.cortos >= 2 ? 'alta' : x.cortos ? 'media' : 'baja'; }
 function _expTxt(m, aprox) {
   var a = Math.floor(m / 12), r = m % 12;
   var t = [a ? a + (a === 1 ? ' año' : ' años') : '', r ? r + (r === 1 ? ' mes' : ' meses') : ''].filter(Boolean).join(' ') || 'Sin experiencia';
@@ -13508,8 +13514,10 @@ function _expTxt(m, aprox) {
 // Curso vigente: OS-10 (guardias) o el de supervisor; 'si', 'no' o '' sin dato
 function _cursoDe(c) { var v = String((c && c.os10) || ''); return /(^|_)si$/.test(v) ? 'si' : /(^|_)no$/.test(v) ? 'no' : ''; }
 var _BD_CAMPOS = {
-  experiencia:{ label:'Experiencia mínima', ops:function(){ return [['6', '6 meses o más'], ['12', '1 año o más'], ['24', '2 años o más'], ['60', '5 años o más'], ['0', 'Sin experiencia'], ['sin', 'Sin dato']]; },
-                ok:function(c, v){ var x = _expDe(c); if (v === 'sin') return !x; if (!x) return false; return v === '0' ? !x.total : x.total >= +v; } },
+  experiencia:{ label:'Experiencia', ops:function(){ return [['0', 'Sin experiencia'], ['max6', '6 meses o menos'], ['max12', '1 año o menos'], ['12', '1 año o más'], ['24', '2 años o más'], ['60', '5 años o más']]; },
+                ok:function(c, v){ var x = _expDe(c); if (v === 'sin') return !x; if (!x) return false; if (v === '0') return !x.total; return v.indexOf('max') === 0 ? x.tope <= +v.slice(3) : x.total >= +v; } },
+  rotacion:   { label:'Rotación laboral', ops:function(){ return [['alta', 'Alta: sus 2 trabajos duraron menos de 1 año'], ['media', 'Media: 1 trabajo duró menos de 1 año'], ['baja', 'Baja: ninguno duró menos de 1 año'], ['sin', 'Sin dato o sin experiencia']]; },
+                ok:function(c, v){ var r = _rotacionDe(c); return v === 'sin' ? !r : r === v; } },
   os10:       { label:'Curso OS-10', ops:function(){ return [['si', 'Vigente'], ['no', 'No lo tiene'], ['sin', 'Sin dato']]; },
                 ok:function(c, v){ var k = _cursoDe(c); return v === 'sin' ? !k : k === v; } },
   cargo:      { label:'Cargo', ops:function(){ return _cargosParaFiltro(_dbCache || []).map(function(k){ var pm = PERFIL_META[k] || {}; return [k, (pm.icon || '') + ' ' + (pm.label || k)]; }); },
@@ -13579,7 +13587,7 @@ function _fechaCierre(c) {
   return (h && Date.parse(h.ts)) || 0;
 }
 // Orden del menú de filtros: los de uso diario primero
-var _BD_CAMPOS_ORDEN = ['cargo', 'etapa', 'instalacion', 'experiencia', 'os10', 'fecha', 'nuevo', 'dictamen', 'resultado', 'chapi', 'entrevista', 'motivo', 'turno', 'comuna', 'edad',
+var _BD_CAMPOS_ORDEN = ['cargo', 'etapa', 'instalacion', 'experiencia', 'rotacion', 'os10', 'fecha', 'nuevo', 'dictamen', 'resultado', 'chapi', 'entrevista', 'motivo', 'turno', 'comuna', 'edad',
   'canal', 'informe', 'invitacion', 'integridad', 'duracion', 'archivo', 'estado'];
 function _telDig(t) { var d = String(t || '').replace(/\D/g, ''); return d.length > 9 && d.indexOf('56') === 0 ? d.slice(2) : d; }
 function _bdFiltrar(all) {
@@ -13756,6 +13764,7 @@ function _bdCelda(c, p) {
   var raya = '<span style="color:var(--ink4)">—</span>';
   if (p === 'instalacion') return _instalacionDe(c) ? htmlEsc(_instalacionDe(c)) : raya;
   if (p === 'experiencia' || p === 'largo') { var ex = _expDe(c); return ex ? '<span style="white-space:nowrap" title="Declarada al postular, últimos dos trabajos' + (ex.aprox ? ' (registro antiguo: mínimo del rango)' : '') + '">' + _expTxt(p === 'largo' ? ex.largo : ex.total, ex.aprox) + '</span>' : raya; }
+  if (p === 'rotacion') { var ro = _ROT_META[_rotacionDe(c)]; return ro ? '<span class="bd-txt"><i class="bd-dot" style="background:' + ro[1] + '"></i>' + ro[0] + '</span>' : raya; }
   if (p === 'os10') { var cu = _cursoDe(c); return cu ? '<span class="bd-txt"><i class="bd-dot" style="background:' + (cu === 'si' ? '#16a34a' : '#cbd5e1') + '"></i>' + (cu === 'si' ? 'Vigente' : 'No') + '</span>' : raya; }
   if (p === 'informe') { if (S.role !== 'admin') return '<span style="color:var(--ink4)">—</span>'; var ie = _rhEstado(c), g = c.scores._informe_rh || {}, im = _RH_ESTADOS[ie];
     return '<span style="font-size:12px;font-weight:700;color:' + im[1] + ';white-space:nowrap">' + im[0] + (ie === 'enviado' ? ' ' + _rhFechaCorta(g.enviado) : '') + '</span>'; }
@@ -13828,8 +13837,8 @@ function _bdChk(c) {
 
 function _bdTabla(lista) {
   // Al ordenar o filtrar por experiencia o curso, esas columnas aparecen solas
-  var f = _BD.filtros || {}, porExp = /^(exp|largo)_/.test(_BD.orden) || !!f.experiencia || !!f.os10;
-  var props = _BD_PROPS.filter(function(p){ return _BD.props[p[0]] || (porExp && /^(experiencia|largo|os10)$/.test(p[0])); });
+  var f = _BD.filtros || {}, porExp = /^(exp|largo)_/.test(_BD.orden) || !!f.experiencia || !!f.rotacion || !!f.os10;
+  var props = _BD_PROPS.filter(function(p){ return _BD.props[p[0]] || (porExp && /^(experiencia|largo|rotacion|os10)$/.test(p[0])); });
   var ncol = props.length + 3;
   var th = function(lbl, ord){ return '<th' + (ord ? ' class="bd-th-ord" onclick="_bdSetOrden(\'' + ord + '\')"' : '') + '>' + lbl + (ord && _BD.orden.indexOf(ord.split('_')[0]) === 0 ? ' <span style="color:var(--accent)">' + (/_asc$/.test(_BD.orden) ? '↑' : '↓') + '</span>' : '') + '</th>'; };
   var h = '<div class="card bd-card"><table class="tbl bd-tbl"><thead><tr><th style="width:34px"><input type="checkbox" id="chk-all" onchange="toggleAllChecks(this.checked)"></th>'
@@ -13972,11 +13981,15 @@ function _bdMenu(anchor, items) {
   document.body.appendChild(m);
   setTimeout(function(){ document.addEventListener('click', _bdCerrarMenu, { once: true }); }, 0);
 }
-function _bdMenuCampos(anchor) {
+// El menú muestra solo los 6 filtros principales (los primeros de _BD_CAMPOS_ORDEN); el resto, en «Más filtros…»
+var _BD_MENU_MAX = 6;
+function _bdMenuCampos(anchor, todos) {
   var claves = _BD_CAMPOS_ORDEN.filter(function(k){ return _BD_CAMPOS[k]; }).concat(Object.keys(_BD_CAMPOS).filter(function(k){ return _BD_CAMPOS_ORDEN.indexOf(k) === -1 && !_BD_CAMPOS[k].interno; }));
-  _bdMenu(anchor, [{ titulo:'Filtrar por' }].concat(claves.map(function(k){
+  var items = [{ titulo:'Filtrar por' }].concat((todos ? claves : claves.slice(0, _BD_MENU_MAX)).map(function(k){
     return { label:_BD_CAMPOS[k].label + (_BD.filtros[k] ? ' ·' : ''), fn:function(){ _bdMenuValor(anchor, k); } };
-  })));
+  }));
+  if (!todos) items.push({ label:'<span style="color:var(--ink3)">Más filtros…</span>', fn:function(){ setTimeout(function(){ _bdMenuCampos(anchor, true); }, 0); } });
+  _bdMenu(anchor, items);
 }
 function _bdMenuValor(anchor, k) {
   var f = _BD_CAMPOS[k];
