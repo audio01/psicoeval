@@ -1759,6 +1759,8 @@ body.adm .pub-aura i{animation:none}   /* estático: el vidrio no recompone en c
 .vac-gi{flex:0 0 240px;min-width:0}
 .vac-gi b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;font-size:13.5px;font-weight:800;line-height:1.25;color:var(--ink);overflow:hidden;overflow-wrap:anywhere}
 .vac-it.off .vac-gi b{color:var(--ink3)}
+.vac-ver{display:inline-block;border:0;background:none;padding:2px 0 0;font-family:inherit;font-size:11.5px;font-weight:600;line-height:1.3;color:var(--accent);cursor:pointer}
+.vac-ver:hover{text-decoration:underline}
 .reg-dur{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .reg-dur select{width:100%;padding:11px 12px;border:1.5px solid var(--border);border-radius:10px;font-size:15px;font-family:inherit;background:var(--surface);color:var(--ink)}
 .reg-dur-txt{font-size:12.5px;color:var(--ink3);margin-top:5px;min-height:1em}
@@ -6392,7 +6394,7 @@ function _vacPintar() {
       h += '<div class="vac-it' + (v.activa ? '' : ' off') + (_vacAbiertas[v.id] ? ' abierta' : '') + (idx === 0 ? ' prim' : '') + '" id="vac-' + id + '">'
         + '<div class="vac-l" onclick="_vacToggle(\'' + id + '\')">'
         + '<span class="vac-dot" title="' + (v.activa ? 'Activa' : 'Inactiva') + '"></span>'
-        + '<div class="vac-gi">' + (idx === 0 ? '<b title="' + htmlEsc(v0.instalacion) + '">' + htmlEsc(v0.instalacion) + '</b>' : '') + '</div>'
+        + '<div class="vac-gi">' + (idx === 0 ? '<b title="' + htmlEsc(v0.instalacion) + '">' + htmlEsc(v0.instalacion) + '</b>' + _vacVerHtml(v0) : '') + '</div>'
         + '<div class="vac-nom"><b title="' + htmlEsc(_vacCargoTxt(v)) + '">' + htmlEsc(_vacCargoTxt(v)) + '</b>'
         + (sub ? '<span>' + sub + '</span>' : '') + '</div>'
         + (function(){ var n = _vacEnProceso(v), t = 'Personas en proceso en este cargo, en cualquier etapa (sin rechazados ni contratados). ' + htmlEsc(_vacCuposTxt(v));
@@ -6417,6 +6419,22 @@ function _vacPintar() {
     h += '</div>';
   });
   cont.innerHTML = h;
+}
+// «Ver postulantes» de una instalación: Candidatos filtrado por ella y ordenado por experiencia
+function _vacPostulantes(k) {
+  return (_dbCache || []).filter(function(c){ return _vacNorm(_instalacionDe(c)) === k && !_bdEnArchivo(c); }).length;
+}
+function _vacVerHtml(v) {
+  var n = _vacPostulantes(_vacNorm(v.instalacion));
+  return n ? '<button class="vac-ver" onclick="event.stopPropagation();_vacVerPostulantes(\'' + htmlEsc(v.id) + '\')" title="Abrir Candidatos con los postulantes de esta instalación, ordenados por experiencia">Ver postulantes (' + n + ')</button>' : '';
+}
+function _vacVerPostulantes(id) {
+  var v = (_vacLista || []).filter(function(x){ return x.id === id; })[0]; if (!v) return;
+  _bdAbrirVista('todos', true);
+  _bdBuscarTxt = '';
+  _BD.filtros = { instalacion: _vacNorm(v.instalacion) }; _BD.orden = 'exp_desc'; _BD.vista = 'tabla'; _BD.agrupar = '';
+  _bdGuardarLocal();
+  adminTab('candidates', document.getElementById('nav-candidates'));
 }
 async function _vacGuardar(id, datos) {
   var r = await fetch(SUPA_URL + '/rest/v1/psicoeval_vacantes' + (id ? '?id=eq.' + encodeURIComponent(id) : ''), {
@@ -13303,7 +13321,7 @@ async function renderCandidatesTable() { return _bdRender(); }
 //  (estilo base de datos de Notion). Las vistas guardadas se comparten con todos
 //  los usuarios del panel (clave 'vistas' de psicoeval_config, 18_vistas.sql).
 // ═══════════════════════════════════════════════════════════
-var _BD_PROPS = [['cargo','Cargo'], ['resultado','Resultado'], ['etapa','Etapa'], ['dictamen','Dictamen'], ['estado','Estado'], ['fecha','Fecha'], ['duracion','Duración'], ['comuna','Comuna'], ['canal','Llegó por'], ['informe','Informe RH'], ['invitacion','Invitación']];
+var _BD_PROPS = [['cargo','Cargo'], ['resultado','Resultado'], ['etapa','Etapa'], ['dictamen','Dictamen'], ['estado','Estado'], ['fecha','Fecha'], ['duracion','Duración'], ['comuna','Comuna'], ['canal','Llegó por'], ['informe','Informe RH'], ['invitacion','Invitación'], ['instalacion','Instalación'], ['experiencia','Experiencia'], ['largo','Trabajo más largo'], ['os10','Curso OS-10']];
 var _BD_DEF = { vista:'tabla', filtros:{}, orden:'fecha_desc', agrupar:'', columnas:'etapa',
                 props:{ cargo:1, resultado:1, etapa:1, dictamen:1, estado:0, fecha:1, duracion:0, comuna:0, canal:0, informe:0, invitacion:0 } };
 var _BD_FIJAS = [
@@ -13312,7 +13330,7 @@ var _BD_FIJAS = [
   { id:'revisar', nombre:'Por revisar', icon:'🔎', cfg:{ vista:'tabla', filtros:{ estado:'completed', dictamen:'sin' } } },
   { id:'archivo', nombre:'Archivo',     icon:'🗄', cfg:{ vista:'tabla', filtros:{ archivo:'archivados' }, agrupar:'etapa' } }
 ];
-var _BD_ORDEN = [['fecha_desc','Más recientes primero'], ['fecha_asc','Más antiguos primero'], ['nombre_asc','Nombre (A → Z)'], ['resultado_desc','Mejor resultado primero'], ['etapa','Etapa del proceso']];
+var _BD_ORDEN = [['fecha_desc','Más recientes primero'], ['fecha_asc','Más antiguos primero'], ['nombre_asc','Nombre (A → Z)'], ['resultado_desc','Mejor resultado primero'], ['etapa','Etapa del proceso'], ['exp_desc','Más experiencia total'], ['largo_desc','Trabajo más largo'], ['edad_asc','Edad (menor primero)'], ['edad_desc','Edad (mayor primero)']];
 var _BD_AGRUPAR = [['','Sin agrupar'], ['etapa','Etapa'], ['cargo','Cargo'], ['dictamen','Dictamen'], ['estado','Estado']];
 var _BD_KEY = 'psicoeval_bd';
 // Archivados: postulantes sin movimiento hace más de _BD_ARCH_DIAS días. No se borran:
@@ -13466,7 +13484,34 @@ function _edadDe(c, hoy) {
   var x = parseInt(c && c.edad, 10);
   return x > 0 && x < 120 ? x : null;
 }
+// ── Experiencia y curso OS-10 declarados al postular ──
+// Los registros antiguos guardaban solo un rango: se cuenta su mínimo y queda marcado como aproximado
+var _EXP_RANGO = { menos_6m:3, '6m_1a':6, '1_2a':12, '2_5a':24, mas_5a:60 };
+// { total, largo, aprox } en meses; null si no hay dato. [] = declaró no tener experiencia
+function _expDe(c) {
+  var h = c && c.historial;
+  if (!Array.isArray(h)) return null;
+  var total = 0, largo = 0, n = 0, aprox = false;
+  h.forEach(function(x) {
+    if (!x) return;
+    var m = parseInt(x.duracion_meses, 10);
+    if (!(m >= 0)) { m = _EXP_RANGO[x.duracion]; if (m === undefined) return; aprox = true; }
+    n++; total += m; if (m > largo) largo = m;
+  });
+  return n || !h.length ? { total: total, largo: largo, aprox: aprox } : null;
+}
+function _expTxt(m, aprox) {
+  var a = Math.floor(m / 12), r = m % 12;
+  var t = [a ? a + (a === 1 ? ' año' : ' años') : '', r ? r + (r === 1 ? ' mes' : ' meses') : ''].filter(Boolean).join(' ') || 'Sin experiencia';
+  return aprox && m ? '≥ ' + t : t;
+}
+// Curso vigente: OS-10 (guardias) o el de supervisor; 'si', 'no' o '' sin dato
+function _cursoDe(c) { var v = String((c && c.os10) || ''); return /(^|_)si$/.test(v) ? 'si' : /(^|_)no$/.test(v) ? 'no' : ''; }
 var _BD_CAMPOS = {
+  experiencia:{ label:'Experiencia mínima', ops:function(){ return [['6', '6 meses o más'], ['12', '1 año o más'], ['24', '2 años o más'], ['60', '5 años o más'], ['0', 'Sin experiencia'], ['sin', 'Sin dato']]; },
+                ok:function(c, v){ var x = _expDe(c); if (v === 'sin') return !x; if (!x) return false; return v === '0' ? !x.total : x.total >= +v; } },
+  os10:       { label:'Curso OS-10', ops:function(){ return [['si', 'Vigente'], ['no', 'No lo tiene'], ['sin', 'Sin dato']]; },
+                ok:function(c, v){ var k = _cursoDe(c); return v === 'sin' ? !k : k === v; } },
   cargo:      { label:'Cargo', ops:function(){ return _cargosParaFiltro(_dbCache || []).map(function(k){ var pm = PERFIL_META[k] || {}; return [k, (pm.icon || '') + ' ' + (pm.label || k)]; }); },
                 ok:function(c, v){ return c.perfil === v; } },
   etapa:      { label:'Etapa', ops:function(){ return PIPELINE_STAGES.map(function(s){ return [s.id, s.icon + ' ' + s.label]; }); },
@@ -13534,7 +13579,7 @@ function _fechaCierre(c) {
   return (h && Date.parse(h.ts)) || 0;
 }
 // Orden del menú de filtros: los de uso diario primero
-var _BD_CAMPOS_ORDEN = ['cargo', 'etapa', 'instalacion', 'fecha', 'nuevo', 'dictamen', 'resultado', 'chapi', 'entrevista', 'motivo', 'turno', 'comuna', 'edad',
+var _BD_CAMPOS_ORDEN = ['cargo', 'etapa', 'instalacion', 'experiencia', 'os10', 'fecha', 'nuevo', 'dictamen', 'resultado', 'chapi', 'entrevista', 'motivo', 'turno', 'comuna', 'edad',
   'canal', 'informe', 'invitacion', 'integridad', 'duracion', 'archivo', 'estado'];
 function _telDig(t) { var d = String(t || '').replace(/\D/g, ''); return d.length > 9 && d.indexOf('56') === 0 ? d.slice(2) : d; }
 function _bdFiltrar(all) {
@@ -13568,6 +13613,16 @@ function _bdOrdenar(lista) {
     if (o === 'fecha_asc') return t(a) - t(b);
     if (o === 'resultado_desc') return (res(b) - res(a)) || (t(b) - t(a));
     if (o === 'etapa') return (ord[getPipelineEtapa(a)] - ord[getPipelineEtapa(b)]) || (t(b) - t(a));
+    // Experiencia y edad: quien no tiene el dato queda al final, en cualquier sentido
+    if (o === 'exp_desc' || o === 'largo_desc') {
+      var k = o === 'exp_desc' ? 'total' : 'largo', xa = _expDe(a), xb = _expDe(b);
+      return ((xb ? xb[k] : -1) - (xa ? xa[k] : -1)) || (t(b) - t(a));
+    }
+    if (o === 'edad_asc' || o === 'edad_desc') {
+      var ea = _edadDe(a), eb = _edadDe(b);
+      if (ea === null || eb === null) return ((ea === null) - (eb === null)) || (t(b) - t(a));
+      return (o === 'edad_asc' ? ea - eb : eb - ea) || (t(b) - t(a));
+    }
     return t(b) - t(a);
   });
 }
@@ -13698,6 +13753,10 @@ function _bdCelda(c, p) {
   if (p === 'fecha') return '<span title="' + htmlEsc(_momentoTxt(c)) + '" style="color:var(--ink3);white-space:nowrap">' + htmlEsc(_fechaCorta(c)) + '</span>';
   if (p === 'duracion') { var du = _duracionDe(c); return du ? '<span title="' + htmlEsc(_duracionTip(du)) + '" style="white-space:nowrap;' + (du.rapidas.length ? 'color:#b45309;font-weight:700' : 'color:var(--ink2)') + '">' + _fmtDur(du.total) + (du.rapidas.length ? ' ⚡' : '') + '</span>' : '<span style="color:var(--ink4)">—</span>'; }
   if (p === 'comuna') return htmlEsc(c.comuna || '—');
+  var raya = '<span style="color:var(--ink4)">—</span>';
+  if (p === 'instalacion') return _instalacionDe(c) ? htmlEsc(_instalacionDe(c)) : raya;
+  if (p === 'experiencia' || p === 'largo') { var ex = _expDe(c); return ex ? '<span style="white-space:nowrap" title="Declarada al postular, últimos dos trabajos' + (ex.aprox ? ' (registro antiguo: mínimo del rango)' : '') + '">' + _expTxt(p === 'largo' ? ex.largo : ex.total, ex.aprox) + '</span>' : raya; }
+  if (p === 'os10') { var cu = _cursoDe(c); return cu ? '<span class="bd-txt"><i class="bd-dot" style="background:' + (cu === 'si' ? '#16a34a' : '#cbd5e1') + '"></i>' + (cu === 'si' ? 'Vigente' : 'No') + '</span>' : raya; }
   if (p === 'informe') { if (S.role !== 'admin') return '<span style="color:var(--ink4)">—</span>'; var ie = _rhEstado(c), g = c.scores._informe_rh || {}, im = _RH_ESTADOS[ie];
     return '<span style="font-size:12px;font-weight:700;color:' + im[1] + ';white-space:nowrap">' + im[0] + (ie === 'enviado' ? ' ' + _rhFechaCorta(g.enviado) : '') + '</span>'; }
   if (p === 'canal') return _canalTxt(c) ? htmlEsc(_canalTxt(c)) : '<span style="color:var(--ink4)">—</span>';
@@ -13768,11 +13827,13 @@ function _bdChk(c) {
 }
 
 function _bdTabla(lista) {
-  var props = _BD_PROPS.filter(function(p){ return _BD.props[p[0]]; });
+  // Al ordenar o filtrar por experiencia o curso, esas columnas aparecen solas
+  var f = _BD.filtros || {}, porExp = /^(exp|largo)_/.test(_BD.orden) || !!f.experiencia || !!f.os10;
+  var props = _BD_PROPS.filter(function(p){ return _BD.props[p[0]] || (porExp && /^(experiencia|largo|os10)$/.test(p[0])); });
   var ncol = props.length + 3;
-  var th = function(lbl, ord){ return '<th' + (ord ? ' class="bd-th-ord" onclick="_bdSetOrden(\'' + ord + '\')"' : '') + '>' + lbl + (ord && _BD.orden.indexOf(ord.split('_')[0]) === 0 ? ' <span style="color:var(--accent)">' + (_BD.orden === 'fecha_asc' || _BD.orden === 'nombre_asc' ? '↑' : '↓') + '</span>' : '') + '</th>'; };
+  var th = function(lbl, ord){ return '<th' + (ord ? ' class="bd-th-ord" onclick="_bdSetOrden(\'' + ord + '\')"' : '') + '>' + lbl + (ord && _BD.orden.indexOf(ord.split('_')[0]) === 0 ? ' <span style="color:var(--accent)">' + (/_asc$/.test(_BD.orden) ? '↑' : '↓') + '</span>' : '') + '</th>'; };
   var h = '<div class="card bd-card"><table class="tbl bd-tbl"><thead><tr><th style="width:34px"><input type="checkbox" id="chk-all" onchange="toggleAllChecks(this.checked)"></th>'
-    + th('Candidato', 'nombre_asc') + props.map(function(p){ return th(p[1], p[0] === 'fecha' ? (_BD.orden === 'fecha_desc' ? 'fecha_asc' : 'fecha_desc') : p[0] === 'resultado' ? 'resultado_desc' : p[0] === 'etapa' ? 'etapa' : ''); }).join('')
+    + th('Candidato', 'nombre_asc') + props.map(function(p){ return th(p[1], p[0] === 'fecha' ? (_BD.orden === 'fecha_desc' ? 'fecha_asc' : 'fecha_desc') : p[0] === 'resultado' ? 'resultado_desc' : p[0] === 'etapa' ? 'etapa' : p[0] === 'experiencia' ? 'exp_desc' : p[0] === 'largo' ? 'largo_desc' : ''); }).join('')
     + '<th></th></tr></thead><tbody>';
   if (!lista.length) return h + '<tr><td colspan="' + ncol + '" style="text-align:center;padding:36px;color:var(--ink3)">' + (Object.keys(_BD.filtros || {}).length || _bdBuscarTxt ? 'Ningún candidato coincide con la búsqueda o los filtros. <a class="bd-lnk" onclick="_bdBuscarTxt=\'\';_BD.filtros={};_bdCambio()">Quitar filtros</a>' : 'Aún no hay candidatos. Use <b>Invitar a evaluación</b> para enviar el primer link.') + '</td></tr></tbody></table></div>';
   var n = 0, fila = function(c) {
