@@ -19052,17 +19052,18 @@ function _certVence(t) {
 // Texto del certificado: cada párrafo es una lista de tramos {t, b}; b = negrita en lo más importante.
 // Redacción acotada a lo que se evalúa (control de impulsos) y al momento de la evaluación.
 function _certTextos(d) {
-  var f = d.trato === 'Sra.', ev = f ? 'la evaluada' : 'el evaluado';
-  var dom = d.comuna ? ', ' + (f ? 'domiciliada' : 'domiciliado') + ' en ' + d.comuna : '';
+  // Redacción neutra en género: sin Sr./Sra. ni adjetivos que dependan de la persona
+  var ev = 'la persona evaluada';
+  var dom = d.comuna ? ', con domicilio en ' + d.comuna : '';
   var T = function(t, b){ return { t: t, b: !!b }; };
   return [
     [T('Por el presente el psicólogo que suscribe certifica:')],
-    [T('Que con fecha '), T(_certFechaLarga(d.fecha), 1), T(', se ha evaluado ' + (f ? 'a la ' : 'al ') + d.trato + ' '), T(d.nombre, 1), T((d.rut ? ' Rut: ' + d.rut : '') + (d.nac ? ', de nacionalidad ' + d.nac : '') + dom
+    [T('Que con fecha '), T(_certFechaLarga(d.fecha), 1), T(', se ha evaluado a '), T(d.nombre, 1), T((d.rut ? ' Rut: ' + d.rut : '') + (d.nac ? ', de nacionalidad ' + d.nac : '') + dom
       + '. De acuerdo con los resultados de la evaluación aplicada, '),
      d.apto ? T('no se observan indicadores que contraindiquen su desempeño en materia de control de impulsos', 1) : T('se observan indicadores que contraindican su desempeño en materia de control de impulsos', 1), T('.')],
     d.apto ? [T('En base a lo anterior, al momento de la evaluación ' + ev + ' '), T('presenta condiciones psíquicas compatibles', 1), T(' con el desempeño de funciones como ' + d.funcion + '.')]
            : [T('En base a lo anterior, al momento de la evaluación ' + ev + ' '), T('presenta condiciones psíquicas no compatibles', 1), T(' con el desempeño de funciones como ' + d.funcion + ', en consideración al control de impulsos.')],
-    [T('Se expende el presente certificado a solicitud del interesado para ser presentado donde estime conveniente.')],
+    [T('Se expende el presente certificado a solicitud de la persona interesada para ser presentado donde estime conveniente.')],
     [T('Fecha de emisión: '), T(_certFechaLarga(d.emision), 1), T('. El presente certificado tiene una vigencia de '), T('6 meses', 1), T(', hasta el '), T(_certVence(d.emision), 1), T('.')]
   ];
 }
@@ -19110,7 +19111,6 @@ async function abrirCertificado(id) {
     + sec('Resultado del certificado')
     + '<div class="reg-chips" id="cert-res">' + chip('apto', 'Apto', v.auto === 'apto') + chip('no_apto', 'No apto', v.auto === 'no_apto') + '</div>'
     + sec('Datos de la persona')
-    + '<div class="field"><label>Tratamiento</label><div class="reg-chips"><label class="reg-chip"><input type="radio" name="cert-trato" value="Sr." checked><span>Sr.</span></label><label class="reg-chip"><input type="radio" name="cert-trato" value="Sra."><span>Sra.</span></label></div></div>'
     + '<div class="rh-grid2">' + inp('nombres', 'Nombres', np.nombres) + inp('rut', 'RUT', c.rut) + '</div>'
     + '<div class="rh-grid2">' + inp('paterno', 'Apellido paterno', np.paterno) + inp('materno', 'Apellido materno', np.materno) + '</div>'
     + '<div class="rh-grid2">' + inp('nac', 'Nacionalidad', 'chilena') + inp('comuna', 'Domicilio (comuna)', c.comuna) + '</div>'
@@ -19153,7 +19153,7 @@ async function _certPdf() {
   try {
     await _rhCargarLib(_RH_LIB_PDF);
     var f = await _rhFirmaCargar();
-    var doc = _certArmarPdf({ apto: sel.value === 'apto', trato: (document.querySelector('input[name="cert-trato"]:checked') || {}).value || 'Sr.', nombre: nombre, rut: val('rut'), nac: val('nac'), comuna: val('comuna'),
+    var doc = _certArmarPdf({ apto: sel.value === 'apto', nombre: nombre, rut: val('rut'), nac: val('nac'), comuna: val('comuna'),
       fecha: val('fecha'), emision: val('emision'), funcion: val('funcion').toLowerCase(), psico: val('psico'), psicoRut: val('psico-rut'), titulo: val('titulo'), registro: val('registro'), pie: val('pie'), firma: f });
     doc.save((nombre + ' Certificado.pdf').replace(/[\\/:*?"<>|]/g, ''));
     toast('Certificado descargado ✓', 'ok');
