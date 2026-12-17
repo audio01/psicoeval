@@ -961,6 +961,11 @@ input,select,textarea{font-family:inherit;outline:none}
 .dh-edit-nom:hover{color:var(--accent);background:var(--surface2)}.dh-edit-nom .ico{width:14px;height:14px}
 .dh-badges .dh-pdf.dh-desc{color:#b91c1c;border-color:#fecaca}
 .dh-badges .dh-pdf.dh-desc:hover{background:#fef2f2}
+.dh-badges .dh-pdf.dh-etapa{font-weight:700}
+.etapa-menu{position:fixed;z-index:9500;min-width:210px;padding:5px;border-radius:12px;background:var(--surface);border:1px solid var(--border);box-shadow:0 12px 32px rgba(20,33,61,.18);display:flex;flex-direction:column;gap:1px}
+.etapa-menu button{display:flex;align-items:center;gap:8px;padding:8px 10px;border:0;border-radius:8px;background:none;font-size:12.5px;font-weight:600;font-family:inherit;color:var(--ink);cursor:pointer;text-align:left}
+.etapa-menu button:hover{background:rgba(20,33,61,.06)}
+.etapa-menu button.on{background:rgba(20,33,61,.08);color:var(--ink3)}
 .dt-n{display:inline-block;margin-left:6px;min-width:18px;padding:0 6px;border-radius:999px;background:var(--surface2);color:var(--ink3);font-size:10.5px;font-weight:700;line-height:17px;text-align:center}
 .drawer-tab-btn.active .dt-n{background:var(--accent-l);color:var(--accent)}
 .dt-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#f59e0b;margin-left:6px;vertical-align:1px}
@@ -2108,6 +2113,9 @@ body.adm .pdf-ic{display:inline-flex;color:var(--ink4)}
 .vac-seg button{border:0;background:transparent;border-radius:100px;padding:6px 12px;font-size:12px;font-weight:700;color:var(--ink3);cursor:pointer;font-family:inherit}
 .vac-seg button span{font-weight:600;color:var(--ink4);margin-left:2px}
 .vac-seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(20,33,61,.12)}
+.vac-zonas{margin-left:8px}
+.vac-zona{font-style:normal;font-size:10.5px;font-weight:700;padding:1px 8px;border-radius:100px;margin-left:6px;background:rgba(20,33,61,.07);color:var(--ink3);vertical-align:middle}
+.vac-zona.z-norte{background:#e0f2fe;color:#075985}.vac-zona.z-centro{background:#ede9fe;color:#5b21b6}.vac-zona.z-sur{background:#dcfce7;color:#166534}
 .vac-grupo{display:flex;align-items:center;gap:8px;margin:18px 2px 6px;font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--ink3)}
 .vac-grupo em{font-style:normal;font-weight:700;color:var(--ink4);letter-spacing:0}
 .vac-grupo i{flex:1;height:1px;background:rgba(20,33,61,.08)}
@@ -2798,10 +2806,10 @@ body.adm .rh-box .vac-benef label,.vac-benef label{display:inline-flex;white-spa
   <div style="width:100%;max-width:520px;text-align:center">
     <div style="width:80px;height:80px;border-radius:50%;background:var(--green-l);border:3px solid var(--green);display:flex;align-items:center;justify-content:center;font-size:36px;margin:0 auto 28px">✓</div>
     <h2 style="font-size:30px;font-weight:800;letter-spacing:-.02em;margin-bottom:12px">¡Listo, <span id="done-name"></span>!</h2>
-    <p style="font-size:15px;color:var(--ink3);line-height:1.7;margin-bottom:26px">
+    <p id="done-msg" style="font-size:15px;color:var(--ink3);line-height:1.7;margin-bottom:26px">
       Terminaste tu evaluación y tus respuestas quedaron registradas. Gracias por tu tiempo.
     </p>
-    <div class="done-next">
+    <div class="done-next" id="done-next">
       <div class="done-next-t">Qué sigue</div>
       <ol>
         <li>El equipo de selección revisa tus resultados junto con tus antecedentes.</li>
@@ -3722,6 +3730,32 @@ function getAllCargos() {
   return BUILTIN_CARGOS.concat(CUSTOM_CARGOS.map(function(c){ return c.key; }));
 }
 
+// ── Cargos "solo por link" (certificados): no salen en el formulario público y tienen mensajes propios ──
+function _cargoSoloLink(k) { return CUSTOM_CARGOS.some(function(c){ return c.key === k && !!c.solo_link; }); }
+function _cargoMsg(k, campo) {
+  var c = CUSTOM_CARGOS.find(function(x){ return x.key === k; });
+  return c && String(c[campo] || '').trim() ? String(c[campo]).trim() : '';
+}
+function _cargosPublicos(lista, invitado) {
+  return lista.filter(function(k){ return !_cargoSoloLink(k) || k === invitado; });
+}
+var _CERT_CARGO = {
+  key: 'c_certificado_control_impulsos', label: 'Certificado de control de impulsos', icon: '🎯',
+  desc: 'Evaluación de control de impulsos para emitir el certificado.', solo_link: true,
+  msg_inv: 'Hola. Te envío el enlace para realizar tu evaluación de control de impulsos, necesaria para emitir tu certificado:\n\n🔗 {enlace}\n🔒 Es personal y de un solo uso.\n\n* Tienes 24 horas para realizarla.\n* Toma alrededor de {minutos} minutos y debe hacerse de una vez.\n* Hazla en un lugar tranquilo y con buena señal de internet.\n\nCuando termines, avísame por este medio.',
+  msg_fin: 'Gracias, recibimos tu evaluación. El psicólogo revisará los resultados y te contactará para entregarte el certificado.'
+};
+function crearCargoCertificado() {
+  var k = _CERT_CARGO.key; if (PERFIL_META[k]) return;
+  var c = Object.assign({}, _CERT_CARGO);
+  CUSTOM_CARGOS.push(c);
+  PERFIL_TESTS[k] = ['barratt', 'gonogo']; PERFIL_TESTS_DEFAULT[k] = ['barratt', 'gonogo'];
+  registerCustomCargo(c);
+  saveCargosConfig(); saveBatteryConfig(); persistParams();
+  _logConfigChange('Cargo creado', '"' + c.label + '" (solo por link)');
+  renderCargosTab(); applyCargoVisibility();
+  toast('✓ Cargo de certificado creado', 'ok');
+}
 function getActiveCargos() {
   return getAllCargos().filter(function(k){ return CARGOS_ACTIVE[k]; });
 }
@@ -3848,6 +3882,7 @@ function renderCargosTab() {
     h += '<span style="font-size:16px;font-weight:700;color:var(--ink)">' + pm.label + '</span>';
     if (base) h += '<span style="font-size:9px;font-weight:700;padding:2px 7px;border-radius:100px;background:#e0e7ff;color:#4f46e5">SUBTIPO DE ' + htmlEsc(String((PERFIL_META[base] || {}).label || base).toUpperCase()) + '</span>';
     else if (isCustom) h += '<span style="font-size:9px;font-weight:700;padding:2px 7px;border-radius:100px;background:#e0e7ff;color:#4f46e5">PERSONALIZADO</span>';
+    if (_cargoSoloLink(key)) h += '<span style="font-size:9px;font-weight:700;padding:2px 7px;border-radius:100px;background:#fef3c7;color:#92400e" title="No aparece en el formulario público: se entra con el link que usted envíe">SOLO POR LINK</span>';
     h += '</div>';
     h += '<div style="font-size:12px;color:var(--ink3);line-height:1.5;margin-top:2px">' + pm.desc + '</div>';
     h += '</div>';
@@ -3901,6 +3936,7 @@ function renderCargosTab() {
   h += '<span style="font-size:20px;color:var(--accent)">+</span>';
   h += '<span style="font-size:13px;font-weight:700;color:var(--accent)">Crear cargo personalizado</span>';
   h += '</button>';
+  if (!PERFIL_META[_CERT_CARGO.key]) h += '<button class="bd-btn" onclick="crearCargoCertificado()" style="width:100%;justify-content:center;padding:14px;margin-top:8px" title="Barratt y Go/No-Go, solo por link y con mensajes propios. Después se pueden editar.">+ Crear cargo de certificado de control de impulsos</button>';
 
   el.innerHTML = h;
   renderConfigLog();
@@ -4102,7 +4138,7 @@ function editCargo(key) {
     modal.id = 'edit-cargo-modal';
     modal.className = 'overlay';
     modal.onclick = function(e) { if (e.target === modal) modal.style.display = 'none'; };
-    modal.innerHTML = '<div class="modal" style="max-width:420px" onclick="event.stopPropagation()" id="edit-cargo-body"></div>';
+    modal.innerHTML = '<div class="modal" style="max-width:480px;max-height:88vh;overflow-y:auto" onclick="event.stopPropagation()" id="edit-cargo-body"></div>';
     document.body.appendChild(modal);
   }
 
@@ -4120,6 +4156,9 @@ function editCargo(key) {
     + '<div style="display:flex;flex-wrap:wrap;gap:4px" id="ec-icons">' + iconsHtml + '</div>'
     + '<input type="hidden" id="ec-icon" value="' + cc.icon + '">'
     + '</div>'
+    + '<label style="display:flex;gap:9px;align-items:flex-start;font-size:13px;cursor:pointer"><input type="checkbox" id="ec-solo" style="width:auto;margin-top:3px"' + (cc.solo_link ? ' checked' : '') + '><span><b>Solo por link</b><span style="display:block;font-size:11.5px;color:var(--ink3)">No aparece en el formulario público. Se entra con el link que usted envíe.</span></span></label>'
+    + '<div class="field"><label>Mensaje de WhatsApp con el link <span style="text-transform:none;font-weight:500">(vacío = el de siempre)</span></label><textarea id="ec-msg-inv" rows="7" placeholder="Escriba {enlace} donde va el link y {minutos} donde va la duración">' + htmlEsc(cc.msg_inv || '') + '</textarea></div>'
+    + '<div class="field"><label>Mensaje al terminar la evaluación <span style="text-transform:none;font-weight:500">(vacío = el de siempre)</span></label><textarea id="ec-msg-fin" rows="3">' + htmlEsc(cc.msg_fin || '') + '</textarea></div>'
     + '<div id="ec-error" style="display:none;font-size:12px;color:#dc2626;padding:8px 12px;background:#fef2f2;border-radius:8px"></div>'
     + '<div style="display:flex;gap:8px;margin-top:4px">'
     + '<button onclick="document.getElementById(\'edit-cargo-modal\').style.display=\'none\'" class="btn btn-outline" style="flex:1">Cancelar</button>'
@@ -4146,7 +4185,12 @@ function saveEditCargo(key) {
 
   // Update CUSTOM_CARGOS
   var cc = CUSTOM_CARGOS.find(function(c) { return c.key === key; });
-  if (cc) { cc.label = name; cc.desc = desc; cc.icon = icon; }
+  if (cc) {
+    cc.label = name; cc.desc = desc; cc.icon = icon;
+    cc.solo_link = document.getElementById('ec-solo').checked;
+    cc.msg_inv = document.getElementById('ec-msg-inv').value.trim();
+    cc.msg_fin = document.getElementById('ec-msg-fin').value.trim();
+  }
 
   // Update PERFIL_META
   PERFIL_META[key].label = name;
@@ -4265,7 +4309,7 @@ async function deleteCargo(key) {
 function applyCargoVisibility() {
   var container = document.getElementById('cargo-options-container');
   if (container) {
-    var active = getActiveCargos();
+    var active = _cargosPublicos(getActiveCargos(), _INV && _INV.perfil);
     container.innerHTML = active.map(function(key) {
       var pm = PERFIL_META[key];
       if (!pm) return '';
@@ -6355,19 +6399,36 @@ async function renderVacantesTab() {
   // Barra fija (buscador y filtro) y la lista aparte: al escribir solo se repinta la lista
   box.innerHTML = '<div class="vac-barra"><div class="vac-buscar"><svg class="ico"><use href="#i-search"/></svg>'
     + '<input id="vac-q" type="search" placeholder="Buscar instalación, comuna o cargo" value="' + htmlEsc(_vacQ) + '" oninput="_vacQ=this.value;_vacPintar()"></div>'
-    + '<div class="vac-seg" id="vac-seg"></div></div><div id="vac-lista"></div>';
+    + '<div class="vac-seg" id="vac-seg"></div><div class="vac-seg vac-zonas" id="vac-zonas"></div></div><div id="vac-lista"></div>';
   _vacPintar();
   if (_scroll) { var _main = document.getElementById('admin-main'); if (_main) _main.scrollTop = _scroll; }
 }
 // Lista compacta: una línea por instalación; el detalle se despliega al hacer clic
 var _vacFiltro = 'activas', _vacQ = '', _vacAbiertas = {}, _vacCuenta = {};
+// Zona de la instalación (columna zona de psicoeval_vacantes): todos los cargos de una instalación comparten la misma
+var _VAC_ZONAS = [['norte', 'Norte'], ['centro', 'Centro'], ['sur', 'Sur']], _vacZona = '';
+function _vacZonaTxt(z) { var x = _VAC_ZONAS.filter(function(o){ return o[0] === z; })[0]; return x ? x[1] : ''; }
+function _vacFiltrarZona(z) { _vacZona = _vacZona === z ? '' : z; _vacPintar(); }
+// Zona de la instalación a la que postula un candidato ('' si no tiene instalación o no se le asignó zona)
+function _vacZonaDe(c) {
+  var l = _vacLista || [], n = _vacNorm(_postulaDe(c).instalacion), vid = (((c.scores || {})._postula) || {}).vacante;
+  var v = n ? l.filter(function(x){ return _vacNorm(x.instalacion) === n && x.zona; })[0] : null;
+  if (!v && vid) v = l.filter(function(x){ return x.id === vid && x.zona; })[0];
+  return v ? v.zona : '';
+}
 function _vacFiltrar(f) { _vacFiltro = f; _vacPintar(); }
 function _vacToggle(id) { _vacAbiertas[id] = !_vacAbiertas[id]; var el = document.getElementById('vac-' + id); if (el) el.classList.toggle('abierta', !!_vacAbiertas[id]); }
 function _vacPintar() {
   var cont = document.getElementById('vac-lista'), seg = document.getElementById('vac-seg'); if (!cont || !_vacLista) return;
   var q = _vacNorm(_vacQ), admin = S.role === 'admin';
-  var coincide = function(v){ return !q || _vacNorm([v.instalacion, v.comuna, v.direccion, v.cargo_nombre, (PERFIL_META[v.perfil] || {}).label].join(' ')).indexOf(q) !== -1; };
+  var coincide = function(v){ return (!_vacZona || (_vacZona === 'sin' ? !v.zona : v.zona === _vacZona)) && (!q || _vacNorm([v.instalacion, v.comuna, v.direccion, v.cargo_nombre, _vacZonaTxt(v.zona), (PERFIL_META[v.perfil] || {}).label].join(' ')).indexOf(q) !== -1); };
   var buscadas = _vacLista.filter(coincide);
+  var zn = document.getElementById('vac-zonas');
+  if (zn) {
+    var cuentaZ = function(z){ var ks = {}; _vacLista.forEach(function(v){ if ((z === 'sin' ? !v.zona : v.zona === z) && (_vacFiltro === 'todas' || (_vacFiltro === 'activas') === !!v.activa)) ks[_vacNorm(v.instalacion)] = 1; }); return Object.keys(ks).length; };
+    zn.innerHTML = _VAC_ZONAS.concat([['sin', 'Sin zona']]).map(function(o){ var n = cuentaZ(o[0]);
+      return '<button class="' + (_vacZona === o[0] ? 'on' : '') + '" onclick="_vacFiltrarZona(\'' + o[0] + '\')" title="Instalaciones de la zona ' + o[1].toLowerCase() + '">' + o[1] + ' <span>' + n + '</span></button>'; }).join('');
+  }
   var nAct = buscadas.filter(function(v){ return v.activa; }).length;
   if (seg) seg.innerHTML = [['activas', 'Activas', nAct], ['inactivas', 'Inactivas', buscadas.length - nAct], ['todas', 'Todas', buscadas.length]].map(function(o){
     return '<button class="' + (_vacFiltro === o[0] ? 'on' : '') + '" onclick="_vacFiltrar(\'' + o[0] + '\')">' + o[1] + ' <span>' + o[2] + '</span></button>'; }).join('');
@@ -6394,7 +6455,7 @@ function _vacPintar() {
       h += '<div class="vac-it' + (v.activa ? '' : ' off') + (_vacAbiertas[v.id] ? ' abierta' : '') + (idx === 0 ? ' prim' : '') + '" id="vac-' + id + '">'
         + '<div class="vac-l" onclick="_vacToggle(\'' + id + '\')">'
         + '<span class="vac-dot" title="' + (v.activa ? 'Activa' : 'Inactiva') + '"></span>'
-        + '<div class="vac-gi">' + (idx === 0 ? '<b title="' + htmlEsc(v0.instalacion) + '">' + htmlEsc(v0.instalacion) + '</b>' + _vacVerHtml(v0) : '') + '</div>'
+        + '<div class="vac-gi">' + (idx === 0 ? '<b title="' + htmlEsc(v0.instalacion) + '">' + htmlEsc(v0.instalacion) + '</b>' + (v0.zona ? '<em class="vac-zona z-' + v0.zona + '">' + _vacZonaTxt(v0.zona) + '</em>' : '') + _vacVerHtml(v0) : '') + '</div>'
         + '<div class="vac-nom"><b title="' + htmlEsc(_vacCargoTxt(v)) + '">' + htmlEsc(_vacCargoTxt(v)) + '</b>'
         + (sub ? '<span>' + sub + '</span>' : '') + '</div>'
         + (function(){ var n = _vacEnProceso(v), t = 'Personas en proceso en este cargo, en cualquier etapa (sin rechazados ni contratados). ' + htmlEsc(_vacCuposTxt(v));
@@ -6470,7 +6531,7 @@ function _vacEditar(id, copiaDe) {
   }
   v = v || { perfil: 'guardia', instalacion: '', comuna: '', turno: '4x4_rotativo', turno_otra: '', detalle: '', horario: '', sueldo_liquido: null, residencia: '', certificado: 'os10', beneficios: [], activa: true };
   var benef = v.beneficios || [], otros = benef.filter(function(b){ return _VAC_BENEF.indexOf(b) === -1; });
-  var e = htmlEsc, cargos = getActiveCargos();
+  var e = htmlEsc, cargos = _cargosPublicos(getActiveCargos());
   if (cargos.indexOf(v.perfil) === -1) cargos = cargos.concat([v.perfil]);
   // Cargos activos, cada subtipo bajo su cargo base (Guardia de Seguridad, Guardia CCTV…); por defecto, Guardia
   cargos = _cargosOrdenados(cargos);
@@ -6483,6 +6544,8 @@ function _vacEditar(id, copiaDe) {
     + '<div class="field"><label>Cargo</label><select id="vac-perfil" class="rh-in">' + cargos.map(function(k){ return '<option value="' + e(k) + '"' + (k === v.perfil ? ' selected' : '') + '>' + (_perfilBase(k) !== k ? '&nbsp;&nbsp;&nbsp;' : '') + e((PERFIL_META[k] || {}).label || k) + '</option>'; }).join('') + '</select></div>'
     + '<div class="rh-grid2"><div class="field"><label>Instalación <span class="rh-req">*</span></label><input id="vac-inst" class="rh-in" maxlength="120" value="' + e(v.instalacion) + '" placeholder="Ej: Bayer Graneros"></div>'
     + '<div class="field"><label>Comuna</label><input id="vac-comuna" class="rh-in" maxlength="80" value="' + e(v.comuna) + '" placeholder="Ej: Graneros"></div></div>'
+    + '<div class="field"><label>Zona <span style="text-transform:none;font-weight:500">(solo panel; vale para todos los cargos de la instalación)</span></label><select id="vac-zona" class="rh-in"><option value="">Sin zona</option>'
+    + _VAC_ZONAS.map(function(o){ return '<option value="' + o[0] + '"' + (o[0] === v.zona ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div>'
     + '<div class="field"><label>Nombre del cargo en el aviso <span style="text-transform:none;font-weight:500">(opcional)</span></label><input id="vac-cnom" class="rh-in" maxlength="80" value="' + e(v.cargo_nombre || '') + '" placeholder="Ej: Guardia CCTV"></div>'
     + '<div class="rh-grid2"><div class="field"><label>Dirección <span style="text-transform:none;font-weight:500">(solo panel)</span></label><input id="vac-dir" class="rh-in" maxlength="200" value="' + e(v.direccion || '') + '"></div>'
     + '<div class="field"><label>Link del mapa <span style="text-transform:none;font-weight:500">(solo panel)</span></label><input id="vac-mapa" class="rh-in" maxlength="300" value="' + e(v.link_mapa || '') + '" placeholder="https://maps.app.goo.gl/…"></div></div>'
@@ -6503,18 +6566,29 @@ function _vacEditar(id, copiaDe) {
   document.body.appendChild(ov);
   setTimeout(function(){ var i = document.getElementById('vac-inst'); if (i) i.focus(); }, 30);
 }
+// Una instalación tiene una sola zona: al cambiarla en un cargo, se copia a los demás cargos de esa instalación
+async function _vacZonaALosDemas(d) {
+  var n = _vacNorm(d.instalacion), otros = (_vacLista || []).filter(function(v){ return _vacNorm(v.instalacion) === n && (v.zona || null) !== (d.zona || null); });
+  if (!otros.length) return;
+  var ids = otros.map(function(v){ return v.id; }).filter(function(i){ return /^[0-9a-f-]{36}$/i.test(i || ''); });
+  if (!ids.length) return;
+  var r = await fetch(SUPA_URL + '/rest/v1/psicoeval_vacantes?id=in.(' + ids.join(',') + ')', { method: 'PATCH',
+    headers: Object.assign({}, getDBHeaders(), { 'Content-Type': 'application/json' }), body: JSON.stringify({ zona: d.zona || null }) });
+  if (!r.ok) throw new Error('no se pudo copiar la zona a los otros cargos (' + r.status + ')');
+}
 async function _vacGuardarForm(id) {
   var val = function(k){ return ((document.getElementById(k) || {}).value || '').trim(); };
   var sueldo = parseInt(val('vac-sueldo').replace(/\D/g, ''), 10);
   var benef = [].slice.call(document.querySelectorAll('.vac-b:checked')).map(function(x){ return x.value; })
     .concat(val('vac-botros').split(',').map(function(x){ return x.trim().slice(0, 40); }).filter(Boolean)).slice(0, 12);
-  var d = { perfil: val('vac-perfil'), instalacion: val('vac-inst'), comuna: val('vac-comuna'), turno: val('vac-turno'), turno_otra: val('vac-turno') === 'otra' ? val('vac-otra') : '', detalle: val('vac-det'),
+  var d = { perfil: val('vac-perfil'), instalacion: val('vac-inst'), comuna: val('vac-comuna'), zona: val('vac-zona') || null, turno: val('vac-turno'), turno_otra: val('vac-turno') === 'otra' ? val('vac-otra') : '', detalle: val('vac-det'),
             horario: val('vac-horario'), sueldo_liquido: isNaN(sueldo) ? null : Math.min(sueldo, 10000000), residencia: val('vac-resid'), certificado: val('vac-cert'), beneficios: benef,
             cargo_nombre: val('vac-cnom'), direccion: val('vac-dir'), cupos: (function(n){ return isNaN(n) || n < 1 ? null : Math.min(n, 500); })(parseInt(val('vac-cupos'), 10)), link_mapa: /^https:\/\//.test(val('vac-mapa')) ? val('vac-mapa') : '' };
   if (val('vac-mapa') && !d.link_mapa) { toast('El link del mapa debe empezar con https://', 'er'); return; }
   if (!d.instalacion) { toast('Escriba la instalación', 'er'); return; }
   var nv = _vacNombreVisible(d); if (nv) { toast('El nombre de la instalación aparece en ' + nv + ', y el postulante lo ve. Quítelo de ahí.', 'er'); return; }
-  try { await _vacGuardar(id, d); var o = document.getElementById('vac-overlay'); if (o) o.remove(); toast(id ? 'Instalación actualizada' : (_vacLista || []).some(function(x){ return _vacNorm(x.instalacion) === _vacNorm(d.instalacion); }) ? 'Cargo agregado a la instalación' : 'Instalación creada', 'ok'); renderVacantesTab(); }
+  try { await _vacGuardar(id, d); await _vacZonaALosDemas(d);
+    var o = document.getElementById('vac-overlay'); if (o) o.remove(); toast(id ? 'Instalación actualizada' : (_vacLista || []).some(function(x){ return _vacNorm(x.instalacion) === _vacNorm(d.instalacion); }) ? 'Cargo agregado a la instalación' : 'Instalación creada', 'ok'); renderVacantesTab(); }
   catch(e) { toast('No se pudo guardar: ' + e.message, 'er'); }
 }
 
@@ -6522,7 +6596,7 @@ async function _vacGuardarForm(id) {
 // Mismas columnas que la planilla de la empresa, más Certificado, Residencia, Otros beneficios e ID.
 // Al subir: se lee en este computador, se muestran los cambios y se guardan solo al confirmar.
 var _XLSX_LIB = ['https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js', 'sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw', 'XLSX'];
-var _VAC_COLS = ['Instalación', 'Activo', 'Comuna', 'Direccion', 'Link Mapa', 'Jornada', 'Turno', 'Cargo', 'Horario', 'Total Líquido', 'Colación', 'Comentario', 'Certificado', 'Residencia', 'Otros beneficios', 'Cupos', 'ID'];
+var _VAC_COLS = ['Instalación', 'Activo', 'Comuna', 'Zona', 'Direccion', 'Link Mapa', 'Jornada', 'Turno', 'Cargo', 'Horario', 'Total Líquido', 'Colación', 'Comentario', 'Certificado', 'Residencia', 'Otros beneficios', 'Cupos', 'ID'];
 var _VAC_TURNO_XL = { '4x4_rotativo':['Rotativo', '4x4'], '4x4_dia':['Día', '4x4'], '4x4_noche':['Noche', '4x4'], '7x7_noche':['Noche', '7x7'], '6x1':['', '6x1'], '5x2':['', '5x2'] };
 function _vacNorm(t) { return String(t == null ? '' : t).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim(); }
 function _vacLimpio(t) { return String(t == null ? '' : t).replace(/\s+/g, ' ').trim(); }
@@ -6577,6 +6651,12 @@ function _vacDesdeFila(f) {
   if (!act) av.push('sin indicar en Activo: queda inactiva');
   else if (!d.activa && !/^(no|n|0|false|inactivo|inactiva)$/.test(act)) err.push('Activo debe ser SI o NO');
   d.comuna = _nombrePropio(_vacLimpio(g('Comuna')).replace(/\.$/, '')).slice(0, 80);
+  // Zona (Norte, Centro o Sur). Si la planilla no trae la columna, la zona guardada no se toca (queda sin definir)
+  if (Object.keys(f).some(function(k){ return _vacNorm(k) === 'zona'; })) {
+    var zn = _vacNorm(g('Zona')), zm = zn.match(/\b(norte|centro|sur)\b/);
+    d.zona = zm ? zm[1] : null;
+    if (zn && !zm) err.push('Zona debe ser Norte, Centro o Sur');
+  }
   d.direccion = _vacLimpio(g('Direccion')).slice(0, 200);
   var mapa = _vacLimpio(g('Link Mapa'));
   d.link_mapa = /^https:\/\//.test(mapa) ? mapa.slice(0, 300) : '';
@@ -6612,14 +6692,14 @@ function _vacDesdeFila(f) {
 }
 function _vacAFila(v) {
   var tu = _vacTurnoA(v), b = v.beneficios || [], col = b.filter(function(x){ return /colaci|almuerzo|cena|desayuno/i.test(x); });
-  return { 'Instalación': v.instalacion, 'Activo': v.activa ? 'SI' : 'NO', 'Comuna': v.comuna, 'Direccion': v.direccion || '', 'Link Mapa': v.link_mapa || '',
+  return { 'Instalación': v.instalacion, 'Activo': v.activa ? 'SI' : 'NO', 'Comuna': v.comuna, 'Zona': _vacZonaTxt(v.zona), 'Direccion': v.direccion || '', 'Link Mapa': v.link_mapa || '',
            'Jornada': tu[0], 'Turno': tu[1], 'Cargo': v.cargo_nombre || (PERFIL_META[v.perfil] || {}).label || v.perfil, 'Horario': v.horario || '',
            'Total Líquido': v.sueldo_liquido || '', 'Colación': col.length ? (col[0] === 'Colación' ? 'SI' : col[0]) : 'NO', 'Comentario': v.detalle || '',
            'Certificado': _VAC_CERT_XL[v.certificado || ''], 'Residencia': v.residencia || '', 'Otros beneficios': b.filter(function(x){ return col.indexOf(x) === -1; }).join(', '), 'Cupos': v.cupos || '', 'ID': v.id };
 }
-var _VAC_CAMPOS = ['perfil', 'instalacion', 'comuna', 'turno', 'turno_otra', 'detalle', 'horario', 'sueldo_liquido', 'residencia', 'certificado', 'beneficios', 'activa', 'direccion', 'link_mapa', 'cargo_nombre', 'cupos'];
+var _VAC_CAMPOS = ['perfil', 'instalacion', 'comuna', 'turno', 'turno_otra', 'detalle', 'horario', 'sueldo_liquido', 'residencia', 'certificado', 'beneficios', 'activa', 'direccion', 'link_mapa', 'cargo_nombre', 'cupos', 'zona'];
 var _VAC_CAMPO_TXT = { perfil:'cargo', instalacion:'instalación', comuna:'comuna', turno:'turno', turno_otra:'turno', detalle:'comentario', horario:'horario', sueldo_liquido:'sueldo',
-  residencia:'residencia', certificado:'certificado', beneficios:'beneficios', activa:'activa', direccion:'dirección', link_mapa:'mapa', cargo_nombre:'cargo', cupos:'cupos' };
+  residencia:'residencia', certificado:'certificado', beneficios:'beneficios', activa:'activa', direccion:'dirección', link_mapa:'mapa', cargo_nombre:'cargo', cupos:'cupos', zona:'zona' };
 function _vacClave(v) { return [_vacNorm(v.instalacion), _vacNorm(v.cargo_nombre || (PERFIL_META[v.perfil] || {}).label || v.perfil), v.turno, _vacNorm(v.turno_otra)].join('|'); }
 // Compara la planilla con las vacantes guardadas: nuevas, modificadas, sin cambios y filas con error
 function _vacPlanCambios(filas, existentes) {
@@ -6632,6 +6712,7 @@ function _vacPlanCambios(filas, existentes) {
     r.avisos.forEach(function(a){ plan.avisos.push({ fila: n, txt: r.datos.instalacion, msg: a }); });
     var d = r.datos, prev = d.id && porId[d.id] && !usadas[d.id] ? porId[d.id] : null;
     if (!prev) prev = (porClave[_vacClave(d)] || []).filter(function(v){ return !usadas[v.id]; })[0] || null;
+    if (d.zona === undefined) d.zona = prev ? (prev.zona || null) : null;   // planilla sin columna Zona: se conserva la guardada
     if (prev) {
       usadas[prev.id] = 1;
       var dif = _VAC_CAMPOS.filter(function(k){ return JSON.stringify(prev[k] == null ? '' : prev[k]) !== JSON.stringify(d[k] == null ? '' : d[k]); });
@@ -6692,7 +6773,7 @@ function _vacPlanMostrar(nombre) {
 async function _vacPlanAplicar() {
   var p = _vacPlan; if (!p) return;
   var ahora = new Date().toISOString();
-  var filas = p.nuevas.concat(p.cambios).map(function(x){ var o = { id: x.id, actualizada: ahora }; _VAC_CAMPOS.forEach(function(k){ o[k] = x.datos[k] == null ? (k === 'sueldo_liquido' || k === 'cupos' ? null : '') : x.datos[k]; }); return o; });
+  var filas = p.nuevas.concat(p.cambios).map(function(x){ var o = { id: x.id, actualizada: ahora }; _VAC_CAMPOS.forEach(function(k){ o[k] = x.datos[k] == null ? (k === 'sueldo_liquido' || k === 'cupos' || k === 'zona' ? null : '') : x.datos[k]; }); return o; });
   try {
     var r = await fetch(SUPA_URL + '/rest/v1/psicoeval_vacantes?on_conflict=id', {
       method: 'POST', headers: Object.assign({}, getDBHeaders(), { 'Content-Type': 'application/json', 'Prefer': 'resolution=merge-duplicates,return=minimal' }),
@@ -6835,6 +6916,12 @@ function _regRefEmp1() {
 }
 
 var _regSinCargo = false;
+// Cargos solo por link (certificados): se piden solo los datos personales, sin preguntas de postulante
+function _regBreve() {
+  var el = document.getElementById('r-perfil');
+  return !!(el && el.value && _cargoSoloLink(el.value));
+}
+function _regTrasDatos() { if (_regBreve()) submitRegister(); else regSetStep(2); }
 function regSetStep(step) {
   // Hide all panels
   ['reg-step-0','reg-step-1','reg-step-2-guardia','reg-step-2-general','reg-step-2-supervisor','reg-step-3','reg-step-4'].forEach(function(id) {
@@ -6846,6 +6933,11 @@ function regSetStep(step) {
   else if (step === 1) {
     document.getElementById('reg-step-1').style.display = 'block';
     _regVacCargar(perfil);
+    var breve = _regBreve(), can = document.getElementById('canal-campo');
+    if (can) can.style.display = breve ? 'none' : '';
+    var fnac = (document.getElementById('r-fechanac-txt') || {}).parentElement;
+    if (fnac) fnac.style.display = breve ? 'none' : '';
+    if (breve) ['canal-referido', 'canal-otro'].forEach(function(id){ var x = document.getElementById(id); if (x) x.style.display = 'none'; });
     // Block future dates at input level
     var fn = document.getElementById('r-fechanac');
     if (fn) fn.max = new Date().toISOString().split('T')[0];
@@ -6874,6 +6966,10 @@ function regSetStep(step) {
     barEl.setAttribute('aria-label', 'Progreso: ' + pct + '%');
   }
   var stepLabel = 'Paso ' + nActual + ' de ' + nPasos;
+  if (_regBreve() && step === 1) { stepLabel = 'Tus datos'; if (barEl) barEl.style.width = '100%'; }
+  ['reg-dot-1','reg-dot-2','reg-dot-3','reg-dot-4','reg-dot-5'].forEach(function(id) {
+    var d = document.getElementById(id); if (d) d.style.visibility = _regBreve() && step === 1 ? 'hidden' : '';
+  });
   document.getElementById('reg-step-label').textContent = stepLabel;
   // Anunciar paso a lectores de pantalla
   var live = document.getElementById('reg-live-region');
@@ -6959,7 +7055,9 @@ function regNext(fromStep) {
       }
     }
     const fechanac = document.getElementById('r-fechanac').value;
-    if (!fechanac) {
+    if (_regBreve()) {
+      // certificado: no se pide la fecha de nacimiento
+    } else if (!fechanac) {
       var fTxt = (document.getElementById('r-fechanac-txt') || {}).value || '';
       document.getElementById('e-fechanac').textContent = fTxt ? 'Escribe la fecha completa: dd-mm-aaaa' : 'Requerido';
       document.getElementById('e-fechanac').style.color = 'var(--rose)'; ok = false;
@@ -6995,9 +7093,9 @@ function regNext(fromStep) {
     if (vacCampo && vacCampo.style.display !== 'none' && !document.querySelector('input[name="vacante"]:checked')) { eVac.textContent = 'Elige una vacante'; ok = false; }
     else if (eVac) eVac.textContent = '';
     // Por dónde llegó (21_canal.sql)
-    var canalV = _regVal('canal'), eCan = document.getElementById('e-canal');
-    eCan.textContent = canalV ? '' : 'Elige una opción';
-    if (!canalV) ok = false;
+    var canalV = _regBreve() ? '' : _regVal('canal'), eCan = document.getElementById('e-canal');
+    eCan.textContent = canalV || _regBreve() ? '' : 'Elige una opción';
+    if (!canalV && !_regBreve()) ok = false;
     [['referido', 'r-canal-colega', 'e-canal-colega', 'Escribe el nombre de quien te recomendó'], ['otro', 'r-canal-detalle', 'e-canal-detalle', 'Cuéntanos dónde la viste']].forEach(function(x) {
       var falta = canalV === x[0] && !document.getElementById(x[1]).value.trim();
       document.getElementById(x[2]).textContent = falta ? x[3] : '';
@@ -7244,7 +7342,7 @@ function submitRegister() {
   } else if (_telPropio && refTelefono.replace(/\D/g, '').slice(-8) === _telPropio.slice(-8)) {
     _setRefErr('e-ref-telefono', 'Es tu propio número: ingresa el teléfono de la persona que da la referencia.'); refOk = false;
   }
-  if (!refOk) {
+  if (!refOk && !_regBreve()) {
     var refBlock = document.querySelector('#reg-step-4 [id^="e-ref-"]:not(:empty)');
     refBlock = refBlock ? (refBlock.closest('.field') || refBlock) : document.getElementById('r-ref-empresa');
     if (refBlock) refBlock.scrollIntoView({ behavior:'smooth', block:'center' });
@@ -7262,7 +7360,7 @@ function submitRegister() {
     id: genUUID(), nombre: _nombrePropio(nombre), apellido: _nombrePropio(apellido), email,
     rut: document.getElementById('r-rut').value.trim(),
     telefono: document.getElementById('r-telefono')?.value.trim() || '',
-    fechanac: document.getElementById('r-fechanac')?.value || '',
+    fechanac: _regBreve() ? null : (document.getElementById('r-fechanac')?.value || ''),
     edad: (function(){ var fn = document.getElementById('r-fechanac')?.value; if(!fn) return null; var hoy = new Date(); var nac = new Date(fn); var age = hoy.getFullYear()-nac.getFullYear(); if(hoy.getMonth()<nac.getMonth()||(hoy.getMonth()===nac.getMonth()&&hoy.getDate()<nac.getDate())) age--; return age; })(),
     perfil, cargo: PERFIL_META[perfil].label,
     fecha: new Date().toLocaleDateString('es-CL'),
@@ -7288,7 +7386,7 @@ function submitRegister() {
   // Postulación en una línea: el cargo y cuántas pruebas vienen
   const banner = document.getElementById('sel-profile-banner');
   banner.style.background = 'var(--surface)'; banner.style.borderColor = 'var(--border)';
-  banner.innerHTML = '<div style="display:flex;align-items:center;gap:12px"><span style="font-size:24px">' + pm.icon + '</span><div><div style="font-size:12px;color:var(--ink3)">Postulas a</div><strong style="font-size:16px">' + pm.label + '</strong></div>'
+  banner.innerHTML = '<div style="display:flex;align-items:center;gap:12px"><span style="font-size:24px">' + pm.icon + '</span><div><div style="font-size:12px;color:var(--ink3)">' + (_cargoSoloLink(perfil) ? 'Evaluación' : 'Postulas a') + '</div><strong style="font-size:16px">' + pm.label + '</strong></div>'
     + '<div style="margin-left:auto;text-align:right;font-size:12.5px;color:var(--ink3)">' + tests.length + (tests.length === 1 ? ' prueba' : ' pruebas') + '</div></div>';
   var totalMin = tests.reduce(function(a,t){ return a + (TM_MINS_CONFIG[t]||0); }, 0) + 2;
   S._testTotalMinutes = totalMin;
@@ -8509,6 +8607,7 @@ async function finishTests() {
 
   // ── Success ───────────────────────────────────────────────────────────────
   document.getElementById('done-name').textContent = S.candidate.nombre;
+  _doneMensaje(S.candidate.perfil);
   _doneWhatsapp();
   document.getElementById('done-tests').innerHTML = S.selectedTests.map(t =>
     '<div style="display:flex;align-items:center;gap:10px;font-size:14px;font-weight:500">' +
@@ -13544,6 +13643,8 @@ var _BD_CAMPOS = {
                 ok:function(c, v){ var ie = _rhEstado(c); return v === 'por_enviar' ? (ie === 'guardado' || ie === 'pdf') : ie === v; } },
   instalacion:{ label:'Instalación', ops:function(){ return _bdValores(function(c){ return _instalacionDe(c); }, 'Sin instalación'); },
                 ok:function(c, v){ var x = _vacNorm(_instalacionDe(c)); return v === 'sin' ? !x : x === v; } },
+  zona:       { label:'Zona', ops:function(){ return _VAC_ZONAS.concat([['sin', 'Sin zona']]); },
+                ok:function(c, v){ var z = _vacZonaDe(c); return v === 'sin' ? !z : z === v; } },
   turno:      { label:'Turno', ops:function(){ return _RH_JORNADAS.filter(function(j){ return j[0] !== 'otra'; }).concat([['otra', 'Otro turno'], ['sin', 'Sin turno']]); },
                 ok:function(c, v){ var t = _postulaDe(c).turno; return v === 'sin' ? !t : t === v; } },
   edad:       { label:'Edad', ops:function(){ return _BD_EDADES.map(function(r){ return [r[0], r[1]]; }).concat([['sin', 'Sin dato']]); },
@@ -13587,7 +13688,7 @@ function _fechaCierre(c) {
   return (h && Date.parse(h.ts)) || 0;
 }
 // Orden del menú de filtros: los de uso diario primero
-var _BD_CAMPOS_ORDEN = ['cargo', 'etapa', 'instalacion', 'experiencia', 'rotacion', 'os10', 'fecha', 'nuevo', 'dictamen', 'resultado', 'chapi', 'entrevista', 'motivo', 'turno', 'comuna', 'edad',
+var _BD_CAMPOS_ORDEN = ['cargo', 'etapa', 'zona', 'instalacion', 'experiencia', 'rotacion', 'os10', 'fecha', 'nuevo', 'dictamen', 'resultado', 'chapi', 'entrevista', 'motivo', 'turno', 'comuna', 'edad',
   'canal', 'informe', 'invitacion', 'integridad', 'duracion', 'archivo', 'estado'];
 function _telDig(t) { var d = String(t || '').replace(/\D/g, ''); return d.length > 9 && d.indexOf('56') === 0 ? d.slice(2) : d; }
 function _bdFiltrar(all) {
@@ -13666,8 +13767,11 @@ async function _bdRender() {
   _bdCuerpoPintar(all);
 }
 async function _bdRenderCuerpo() { if (!_BD || !document.getElementById('bd-cuerpo')) { _nuevosPintar(); return; } _bdCuerpoPintar(await getDB()); _nuevosPintar(); }
+var _zonasCargando = false;
 function _bdCuerpoPintar(all) {
   var cuerpo = document.getElementById('bd-cuerpo'); if (!cuerpo) return;
+  // El filtro Zona necesita la lista de instalaciones: se carga una vez y se vuelve a pintar
+  if ((_BD.filtros || {}).zona && !_vacLista && !_zonasCargando) { _zonasCargando = true; _vacCargar().then(function(){ _zonasCargando = false; _bdRenderCuerpo(); }).catch(function(){ _zonasCargando = false; }); }
   var lista = _bdOrdenar(_bdFiltrar(all));
   var cnt = document.getElementById('bd-count');
   if (cnt) {
@@ -14553,7 +14657,7 @@ function generateCandidateLink() {
   try {
     var parts = [];
     // a = active cargos
-    var ac = getActiveCargos();
+    var ac = _cargosPublicos(getActiveCargos());
     parts.push('a=' + ac.map(_lnkEnc).join(','));
     // b = batteries per cargo (short aliases) — siempre incluida para que el link sea autosuficiente
     var bParts = [];
@@ -14916,12 +15020,12 @@ function _invAviso(key) {
 
 // Paso del RUT: con invitación, se valida contra el servidor antes de seguir
 function _invContinuar(rut) {
-  if (!_INV) { regSetStep(2); return; }
+  if (!_INV) { _regTrasDatos(); return; }
   // Con el RUT queda también el contacto, aunque no termine (29_invitacion_contacto.sql)
   var val = function(id){ return ((document.getElementById(id) || {}).value || '').trim(); };
   var contacto = { nombre: _nombrePropio(val('r-nombre')), apellido: _nombrePropio(_regApellido() || ''), telefono: val('r-telefono'), email: val('r-email') };
   _candidateRpc('psicoeval_invitacion_iniciar', { p_codigo: _INV.codigo, p_rut: rut, p_contacto: contacto })
-    .then(function(r) { if (r && r.estado === 'ok') regSetStep(2); else _invAviso((r && r.estado) || 'error'); })
+    .then(function(r) { if (r && r.estado === 'ok') _regTrasDatos(); else _invAviso((r && r.estado) || 'error'); })
     .catch(function() { _invAviso('error'); });
 }
 
@@ -14929,7 +15033,14 @@ function _invContinuar(rut) {
 var _invTab = 'link', _invHoras = 24, _invResultados = [], _invLista = null, _invVacante = '', _invPerfil = '';
 
 // tipo 'link' (link único): se avisa que es de un solo uso
-function _invMensaje(link, tipo) {
+function _invMensaje(link, tipo, perfil) {
+  var propio = _cargoMsg(perfil, 'msg_inv');
+  if (propio) {
+    var min = (PERFIL_TESTS[perfil] || []).reduce(function(a, t){ return a + (TM_MINS_CONFIG[t] || 0); }, 0) + 2;
+    var txt = propio.split('{minutos}').join(min);
+    // El link nunca puede faltar, aunque se borre {enlace} al editar el texto
+    return txt.indexOf('{enlace}') >= 0 ? txt.split('{enlace}').join(link) : txt + '\n\n🔗 ' + link;
+  }
   return '*Actualmente estamos en la fase de evaluaciones y te invitamos a realizar el siguiente paso de nuestro proceso de selección:*\n\n'
     + '🔗 Enlace de la evaluación:\n' + link + '\n'
     + (tipo === 'link' ? '🔒 *Este enlace es personal y de un solo uso: no lo compartas.*\n' : '') + '\n'
@@ -14958,8 +15069,13 @@ function _invCopiarViejo(texto) {
   var ta = document.createElement('textarea'); ta.value = texto; ta.style.cssText = 'position:fixed;opacity:0';
   document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } catch(e) {} ta.remove();
 }
-function _invCopiarMensaje(codigo, tipo) { _invCopiar(_invMensaje(_invLink(codigo), tipo), '✓ Mensaje copiado: pégalo en WhatsApp'); }
-function _invWhatsapp(codigo, tipo) { window.open('https://wa.me/?text=' + encodeURIComponent(_invMensaje(_invLink(codigo), tipo)), '_blank'); }
+function _invPerfilDe(codigo) {
+  var r = (_invResultados || []).find(function(x){ return x.codigo === codigo && x.perfil; })
+       || (Array.isArray(_invLista) ? _invLista : []).find(function(x){ return x.codigo === codigo; });
+  return r ? r.perfil : '';
+}
+function _invCopiarMensaje(codigo, tipo) { _invCopiar(_invMensaje(_invLink(codigo), tipo, _invPerfilDe(codigo)), '✓ Mensaje copiado: pégalo en WhatsApp'); }
+function _invWhatsapp(codigo, tipo) { window.open('https://wa.me/?text=' + encodeURIComponent(_invMensaje(_invLink(codigo), tipo, _invPerfilDe(codigo))), '_blank'); }
 
 // ── Invitar en un clic (Instalaciones y Cargos): crea un link único nuevo y copia el mensaje de WhatsApp,
 // sin abrir ventanas. El portapapeles se pide en el mismo clic (ClipboardItem con promesa), porque
@@ -14981,7 +15097,7 @@ function _invRapido(perfil, vacante, btn) {
   var v = vacante && (_vacLista || []).find(function(x){ return x.id === vacante; });
   var donde = (v ? v.instalacion + ' · ' : '') + ((v && _vacCargoTxt(v)) || (PERFIL_META[perfil] || {}).label || perfil);
   var codigoP = _invCrearUno(perfil, vacante);
-  var mensajeP = codigoP.then(function(c){ return _invMensaje(_invLink(c), 'link'); });
+  var mensajeP = codigoP.then(function(c){ return _invMensaje(_invLink(c), 'link', (v && v.perfil) || perfil); });
   var copiado;
   try {
     if (window.ClipboardItem && navigator.clipboard && navigator.clipboard.write) {
@@ -14997,7 +15113,7 @@ function _invRapido(perfil, vacante, btn) {
     // Se creó pero el navegador no dejó copiar: se muestra en el modal para copiarlo a mano
     return codigoP.then(function(c){
       _invVacante = vacante || ''; _invPerfil = perfil; _invTab = 'link';
-      showInviteModal(); _invResultados = [{ codigo: c }]; _invRender();
+      showInviteModal(); _invResultados = [{ codigo: c, perfil: (v && v.perfil) || perfil }]; _invRender();
     }, function(e2){ toast('No se pudo crear la invitación: ' + htmlEsc(e2.message), 'er'); });
   }).then(function(){
     codigoP.then(function(){ _logConfigChange('Invitaciones creadas', '1 · ' + donde + ' · link único · 24 h (un clic)'); }, function(){});
@@ -15250,7 +15366,7 @@ async function _invGenerar() {
     var data = await r.json().catch(function(){ return null; });
     if (r.status === 404) throw new Error('Falta ejecutar 16_invitaciones.sql en Supabase.');
     if (!r.ok) throw new Error((data && data.message) || ('HTTP ' + r.status));
-    _invResultados = data || [];
+    _invResultados = (data || []).map(function(x){ return Object.assign({ perfil: perfil }, x); });
     var _vI = (_vacLista || []).find(function(x){ return x.id === _invVacante; });
     _logConfigChange('Invitaciones creadas', _invResultados.length + ' · ' + ((PERFIL_META[perfil] || {}).label || perfil) + (_vI ? ' · ' + _vI.instalacion : '') + ' · ' + (_invTab === 'rut' ? 'por RUT' : 'link único') + ' · ' + _invHoras + ' h');
     _invRender();
@@ -15672,6 +15788,7 @@ function _renderDrawerHeader(c) {
     + paso
     + '<div class="dh-badges">'
     // Descarte rápido: abre la ventana del motivo (obligatorio) sin bajar hasta Etapa del proceso
+    + (S.role === 'admin' ? '<button class="dh-pdf dh-etapa" onclick="_etapaMenu(this,\'' + c.id + '\')" title="Cambiar la etapa del proceso" aria-haspopup="true">' + htmlEsc(em.label) + ' ▾</button>' : '')
     + (S.role === 'admin' && !_esCierre(etapa) ? '<button class="dh-pdf dh-desc" onclick="drawerSetEtapa(\'' + c.id + '\',\'descartado\')" title="Descartar (pide el motivo)"><svg class="ico"><use href="#i-x"/></svg>Descartar</button>' : '')
     + (c.estado === 'completed' && S.role === 'admin' ? '<button class="dh-pdf" onclick="abrirInformeRH(\'' + c.id + '\')" title="Informe RH (formato R-GP-054)"><svg class="ico"><use href="#i-doc"/></svg>RH<span class="dh-pdf-t"> · Informe</span></button>' : '')
     + (c.estado === 'completed' && S.role === 'admin' && c.scores && (c.scores.barratt || c.scores.gonogo) ? '<button class="dh-pdf" onclick="abrirCertificado(\'' + c.id + '\')" title="Certificado de control de impulsos (Barratt y Go/No-Go)"><svg class="ico"><use href="#i-shield"/></svg>Certificado</button>' : '')
@@ -16093,6 +16210,62 @@ async function _nombreEditar(id) {
   document.body.appendChild(ov);
   setTimeout(function(){ var i = document.getElementById('nom-n'); if (i) i.focus(); }, 30);
 }
+// Corregir el teléfono y el correo del postulante desde la ficha (solo administrador)
+async function _contactoEditar(id) {
+  var c = (await getDB()).find(function(x){ return x.id === id; }); if (!c) return;
+  var e = htmlEsc, prev = document.getElementById('cto-overlay'); if (prev) prev.remove();
+  var ov = document.createElement('div'); ov.id = 'cto-overlay'; ov.className = 'rh-ov';
+  ov.innerHTML = '<div class="rh-box" style="width:min(460px,100%)">'
+    + '<div class="rh-top"><div><div style="font-size:17px;font-weight:800;letter-spacing:-.02em">Editar contacto</div>'
+    + '<div style="font-size:12px;color:var(--ink3)">' + e(((c.nombre || '') + ' ' + (c.apellido || '')).trim()) + '</div></div>'
+    + '<button class="dh-close" title="Cerrar" aria-label="Cerrar" onclick="document.getElementById(\'cto-overlay\').remove()"><svg class="ico"><use href="#i-x"/></svg></button></div>'
+    + '<div class="rh-body">'
+    + '<div class="field"><label>Número de contacto</label><input id="cto-tel" class="rh-in" type="tel" maxlength="20" value="' + e(c.telefono || '') + '" placeholder="9 1234 5678"></div>'
+    + '<div class="field"><label>Correo electrónico</label><input id="cto-mail" class="rh-in" type="email" maxlength="160" value="' + e(c.email || '') + '" placeholder="correo@ejemplo.com"></div>'
+    + '</div><div class="rh-pie"><span style="margin-right:auto"></span>'
+    + '<button class="rs-btn" onclick="document.getElementById(\'cto-overlay\').remove()">Cancelar</button>'
+    + '<button class="rs-btn prim" onclick="_contactoGuardar(\'' + e(id) + '\')">Guardar</button></div></div>';
+  document.body.appendChild(ov);
+  setTimeout(function(){ var i = document.getElementById('cto-tel'); if (i) i.focus(); }, 30);
+}
+// Lo escrito → lo que se guarda (mismo formato que el formulario: 9 1234 5678). Vacío = null.
+function _contactoValidar(tel, mail) {
+  var d = String(tel || '').replace(/\D/g, '');
+  if (d.length === 11 && d.indexOf('56') === 0) d = d.slice(2);
+  if (d && d.length !== 9) return { error: 'El número debe tener 9 dígitos, por ejemplo 9 1234 5678' };
+  mail = String(mail || '').trim();
+  if (mail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)) return { error: 'Revise el correo: debe ser del tipo nombre@dominio.cl' };
+  return { telefono: d ? d[0] + ' ' + d.slice(1, 5) + ' ' + d.slice(5) : null, email: mail || null };
+}
+async function _contactoGuardar(id) {
+  var v = function(k){ return (document.getElementById(k) || {}).value || ''; };
+  try {
+    var c = (await getDB()).find(function(x){ return x.id === id; }); if (!c) throw new Error('Candidato no encontrado');
+    var telIgual = v('cto-tel') === (c.telefono || ''), mailIgual = v('cto-mail') === (c.email || '');
+    if (telIgual && mailIgual) { document.getElementById('cto-overlay').remove(); return; }
+    // Solo se valida y se envía el dato que cambió: uno antiguo mal escrito no impide corregir el otro
+    var r0 = _contactoValidar(telIgual ? '' : v('cto-tel'), mailIgual ? '' : v('cto-mail'));
+    if (r0.error) { toast(r0.error, 'er'); return; }
+    var datos = {};
+    if (!telIgual) datos.telefono = r0.telefono;
+    if (!mailIgual) datos.email = r0.email;
+    // Se conserva una sola vez lo que escribió el postulante
+    if (!(c.scores && c.scores._contacto_registrado)) await _patchScoresField(id, '_contacto_registrado', { telefono: c.telefono || '', email: c.email || '' });
+    var r = await fetch(SUPA_URL + '/rest/v1/candidates?id=eq.' + encodeURIComponent(id), {
+      method: 'PATCH', headers: Object.assign({}, getDBHeaders(), { 'Content-Type': 'application/json', 'Prefer': 'return=representation' }),
+      body: JSON.stringify(datos)
+    });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    var j = await r.json().catch(function(){ return []; });
+    if (!Array.isArray(j) || !j.length) throw new Error('sin permisos');
+    var o = document.getElementById('cto-overlay'); if (o) o.remove();
+    _cachePoner(j[0]);
+    toast('Contacto actualizado', 'ok');
+    var c2 = (await getDB()).find(function(x){ return x.id === id; });
+    if (c2 && _drawerCandId === id) { _renderDrawerHeader(c2); if (_drawerActiveTab !== 'entrevistas') _switchDrawerTab(_drawerActiveTab, c2); }
+    try { _bdRenderCuerpo(); } catch(e) {}
+  } catch(e) { toast('No se pudo guardar el contacto: ' + e.message, 'er'); }
+}
 function _nombreUsarChapi() {
   var p = window._nomChapi || {}, set = function(id, v){ var el = document.getElementById(id); if (el) el.value = v || ''; };
   set('nom-n', p.nombres); set('nom-p', p.paterno); set('nom-m', p.materno);
@@ -16398,7 +16571,8 @@ function _tabResumen(c) {
 
   // Contacto con acciones directas
   var wa = _rsWhatsapp(c);
-  h += '<div class="rs-card"><div class="rs-lbl">Contacto</div>';
+  h += '<div class="rs-card"><div class="rs-lbl">Contacto' + (S.role === 'admin' ? ' <a class="rs-link" onclick="_contactoEditar(\'' + c.id + '\')">Editar</a>' : '') + '</div>';
+  if (!c.telefono && !c.email) h += '<div class="rs-vacio">Sin teléfono ni correo registrados.</div>';
   if (c.telefono) h += '<div class="rs-kv"><span>Teléfono</span><b>+56 ' + htmlEsc(c.telefono) + '</b></div>';
   if (c.email) h += '<div class="rs-kv"><span>Email</span><b style="word-break:break-all">' + htmlEsc(c.email) + '</b></div>';
   h += '<div class="rs-acciones">'
@@ -18203,6 +18377,14 @@ function _contactoNumero() {
   var v = _cfgLocalValue('contacto');
   return v && v.whatsapp ? String(v.whatsapp).replace(/\D/g, '') : '';
 }
+var _doneTextoBase = null;
+function _doneMensaje(perfil) {
+  var p = document.getElementById('done-msg'), sig = document.getElementById('done-next'); if (!p) return;
+  if (_doneTextoBase === null) _doneTextoBase = p.textContent;
+  var propio = _cargoMsg(perfil, 'msg_fin');
+  p.textContent = propio || _doneTextoBase;
+  if (sig) sig.style.display = propio ? 'none' : '';
+}
 function _doneWhatsapp() {
   var el = document.getElementById('done-whatsapp'); if (!el) return;
   var num = _contactoNumero();
@@ -18851,7 +19033,7 @@ function _certRegistroTxt(v) {
 function _certFuncion(c) {
   var b = _perfilBase((c && c.perfil) || 'guardia');
   if (b === 'supervisor') return 'supervisor de seguridad privada';
-  if (b === 'guardia') return 'guardia de seguridad privada';
+  if (b === 'guardia' || _cargoSoloLink(c.perfil)) return 'guardia de seguridad privada';
   return String((PERFIL_META[c.perfil] || {}).label || c.cargo || '').toLowerCase();
 }
 var _CERT_MESES = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
@@ -18884,13 +19066,30 @@ function _certTextos(d) {
     [T('Fecha de emisión: '), T(_certFechaLarga(d.emision), 1), T('. El presente certificado tiene una vigencia de '), T('6 meses', 1), T(', hasta el '), T(_certVence(d.emision), 1), T('.')]
   ];
 }
+// Nombre del certificado en tres partes: Nombres, Apellido paterno y Apellido materno.
+// Si en la ficha falta el materno y Chapi (por RUT) tiene el nombre completo, se toma de Chapi.
+function _certNombre(c) {
+  var ch = (c.scores && c.scores._chapi) || {};
+  // Apellidos con partícula («de la Fuente») cuentan como uno solo
+  var partir = function(t) {
+    var out = [], pre = [];
+    String(t || '').trim().split(/\s+/).filter(Boolean).forEach(function(w){ if (/^(de|del|la|las|los|san|santa|van|von|y)$/i.test(w)) pre.push(w); else { out.push(pre.concat(w).join(' ')); pre = []; } });
+    if (pre.length) out.push(pre.join(' '));
+    return out;
+  };
+  var ap = partir(c.apellido);
+  if (ap.length < 2 && _chapiNombreMas(c, ch)) { var x = _chapiPartirNombre(c, ch.nombre); if (x.nombres && x.paterno) return x; }
+  return { nombres: _nombrePropio(String(c.nombre || '').trim()), paterno: _nombrePropio(ap[0] || ''), materno: _nombrePropio(ap.slice(1).join(' ')) };
+}
+// Fecha en dd/mm/aaaa, el formato que pide el certificado
+function _certDia(d) { return d && !isNaN(d) ? ('0' + d.getDate()).slice(-2) + '/' + ('0' + (d.getMonth() + 1)).slice(-2) + '/' + d.getFullYear() : ''; }
 async function abrirCertificado(id) {
   var all = await getDB();
   var c = all.find(function(x){ return x.id === id; }); if (!c) return;
   _certCand = c;
   var crit = _certCriterio(c), v = _certVeredicto(c.scores, crit), fm = _certFirmante();
-  var hoy = new Date().toLocaleDateString('es-CL', { day:'2-digit', month:'2-digit', year:'numeric' }).replace(/-/g, '/');
-  var nom = ((c.nombre || '') + ' ' + (c.apellido || '')).trim();
+  var hoy = _certDia(new Date()), np = _certNombre(c);
+  var nom = [np.nombres, np.paterno, np.materno].filter(Boolean).join(' ');
   var sec = function(t){ return '<div class="rh-sec">' + t + '</div>'; };
   var inp = function(id, lbl, val, ph){ return '<div class="field"><label>' + lbl + '</label><input id="cert-' + id + '" class="rh-in" value="' + htmlEsc(val || '') + '" placeholder="' + (ph || '') + '"></div>'; };
   var chip = function(val, txt, on){ return '<label class="reg-chip"><input type="radio" name="cert-res" value="' + val + '"' + (on ? ' checked' : '') + ' onchange="this.closest(\'.rh-box\').setAttribute(\'data-manual\',\'1\')"><span>' + txt + '</span></label>'; };
@@ -18912,9 +19111,10 @@ async function abrirCertificado(id) {
     + '<div class="reg-chips" id="cert-res">' + chip('apto', 'Apto', v.auto === 'apto') + chip('no_apto', 'No apto', v.auto === 'no_apto') + '</div>'
     + sec('Datos de la persona')
     + '<div class="field"><label>Tratamiento</label><div class="reg-chips"><label class="reg-chip"><input type="radio" name="cert-trato" value="Sr." checked><span>Sr.</span></label><label class="reg-chip"><input type="radio" name="cert-trato" value="Sra."><span>Sra.</span></label></div></div>'
-    + '<div class="rh-grid2">' + inp('nombre', 'Nombre completo', nom) + inp('rut', 'RUT', c.rut) + '</div>'
+    + '<div class="rh-grid2">' + inp('nombres', 'Nombres', np.nombres) + inp('rut', 'RUT', c.rut) + '</div>'
+    + '<div class="rh-grid2">' + inp('paterno', 'Apellido paterno', np.paterno) + inp('materno', 'Apellido materno', np.materno) + '</div>'
     + '<div class="rh-grid2">' + inp('nac', 'Nacionalidad', 'chilena') + inp('comuna', 'Domicilio (comuna)', c.comuna) + '</div>'
-    + '<div class="rh-grid2">' + inp('fecha', 'Fecha de evaluación', (_momentoTxt(c) || '').slice(0, 10).split('-').reverse().join('/') || hoy, 'dd/mm/aaaa') + inp('emision', 'Fecha de emisión (vigencia 6 meses)', hoy, 'dd/mm/aaaa') + '</div>'
+    + '<div class="rh-grid2">' + inp('fecha', 'Fecha de evaluación', _certDia(_momentoCand(c)) || hoy, 'dd/mm/aaaa') + inp('emision', 'Fecha de emisión (vigencia 6 meses)', hoy, 'dd/mm/aaaa') + '</div>'
     + inp('funcion', 'Funciones como', _certFuncion(c))
     + sec('Psicólogo que firma')
     + '<div class="rh-grid2">' + inp('psico', 'Nombre', fm.psico) + inp('psico-rut', 'RUT', fm.rut) + '</div>'
@@ -18942,7 +19142,8 @@ async function _certPdf() {
   var val = function(id){ return ((document.getElementById('cert-' + id) || {}).value || '').trim(); };
   if (!sel) { toast('Elija el resultado del certificado: Apto o No apto', 'er'); return; }
   if (!_certVence(val('emision')) || !_certVence(val('fecha'))) { toast('Escriba las fechas como dd/mm/aaaa', 'er'); return; }
-  if (!val('nombre') || !val('funcion') || !val('psico')) { toast('Complete el nombre de la persona, la función y el nombre del psicólogo', 'er'); return; }
+  var nombre = [val('nombres'), val('paterno'), val('materno')].filter(Boolean).join(' ');
+  if (!val('nombres') || !val('paterno') || !val('funcion') || !val('psico')) { toast('Complete nombres y apellido paterno de la persona, la función y el nombre del psicólogo', 'er'); return; }
   // Decreto 209, art. 84 N° 2: el certificado debe consignar claramente el nombre completo y el RUT del profesional
   if (!val('psico-rut') || !_certRegistroTxt(val('registro'))) { toast('El certificado debe llevar el RUT y el N° de registro del psicólogo (Registro Nacional de Prestadores Individuales de Salud)', 'er'); return; }
   if (v.auto !== 'pendiente' && sel.value !== v.auto && !(await appConfirm('El criterio da <strong>' + (v.auto === 'apto' ? 'APTO' : 'NO APTO') + '</strong> y usted eligió <strong>' + (sel.value === 'apto' ? 'APTO' : 'NO APTO') + '</strong>. ¿Generar el certificado con su elección?'))) return;
@@ -18952,9 +19153,9 @@ async function _certPdf() {
   try {
     await _rhCargarLib(_RH_LIB_PDF);
     var f = await _rhFirmaCargar();
-    var doc = _certArmarPdf({ apto: sel.value === 'apto', trato: (document.querySelector('input[name="cert-trato"]:checked') || {}).value || 'Sr.', nombre: val('nombre'), rut: val('rut'), nac: val('nac'), comuna: val('comuna'),
+    var doc = _certArmarPdf({ apto: sel.value === 'apto', trato: (document.querySelector('input[name="cert-trato"]:checked') || {}).value || 'Sr.', nombre: nombre, rut: val('rut'), nac: val('nac'), comuna: val('comuna'),
       fecha: val('fecha'), emision: val('emision'), funcion: val('funcion').toLowerCase(), psico: val('psico'), psicoRut: val('psico-rut'), titulo: val('titulo'), registro: val('registro'), pie: val('pie'), firma: f });
-    doc.save((val('nombre') + ' Certificado.pdf').replace(/[\\/:*?"<>|]/g, ''));
+    doc.save((nombre + ' Certificado.pdf').replace(/[\\/:*?"<>|]/g, ''));
     toast('Certificado descargado ✓', 'ok');
   } catch(e) { toast('No se pudo generar el PDF: ' + e.message, 'er'); }
 }
@@ -20051,6 +20252,7 @@ function _plFila(c, d) {
 // ── Contactos para Google (vCard de uno, CSV de Google Contactos de varios) ──
 // El archivo se arma en el navegador y lo descarga el administrador: los datos no pasan por otro servicio.
 // Nombre en la agenda, como lo guarda RH: "APELLIDO PATERNO APELLIDO MATERNO PRIMER NOMBRE - INSTALACIÓN", en mayúsculas.
+// Si el cargo no es guardia, va antes de la instalación (un supervisor puede no tener instalación).
 // Va completo en el campo del nombre para que la agenda lo muestre igual en cualquier teléfono; cargo e instalación
 // también van como puesto y empresa.
 function _ctoDatos(c) {
@@ -20059,7 +20261,8 @@ function _ctoDatos(c) {
   if (/^9\d{8}$/.test(tel)) tel = '+56' + tel; else if (/^569\d{8}$/.test(tel)) tel = '+' + tel;
   var f = String(c.created_at || '').slice(0, 10).split('-').reverse().join('-');
   var may = function(t){ return _vacLimpio(t).toLocaleUpperCase('es-CL'); };
-  var completo = may((c.apellido || '') + ' ' + (_vacLimpio(c.nombre).split(' ')[0] || '')) + (pz.instalacion ? ' - ' + may(pz.instalacion) : '');
+  var otroCargo = /^(guardia( de seguridad)?)?$/i.test(_vacLimpio(cargo)) ? '' : cargo;
+  var completo = [may((c.apellido || '') + ' ' + (_vacLimpio(c.nombre).split(' ')[0] || '')), may(otroCargo), may(pz.instalacion)].filter(Boolean).join(' - ');
   return { nombre: completo, apellido: '', completo: completo,
            tel: tel, email: _vacLimpio(c.email), cargo: cargo, instalacion: pz.instalacion || '',
            nota: 'Postulante' + (f.length === 10 ? ' · postuló el ' + f : '') + (c.comuna ? ' · vive en ' + _vacLimpio(c.comuna) : '') };
@@ -20099,7 +20302,7 @@ async function contactosExportar() {
 // ── Exportar la base a Excel: una fila por candidato de la vista actual (con sus filtros). Solo datos de
 // contacto, postulación y proceso; respuestas, puntajes por escala, perfiles, notas de entrevista,
 // referencias y detalle de antecedentes no salen del panel.
-var _BASE_COLS = ['RUT', 'Nombre', 'Apellido', 'Teléfono', 'Correo', 'Comuna', 'Cargo', 'Instalación', 'Turno', 'Llegó por', 'Fecha de postulación',
+var _BASE_COLS = ['RUT', 'Nombre', 'Apellido', 'Teléfono', 'Correo', 'Comuna', 'Cargo', 'Instalación', 'Zona', 'Turno', 'Llegó por', 'Fecha de postulación',
   'Etapa', 'Fecha de la etapa', 'Motivo de rechazo', 'Fecha de rechazo', 'Resultado de las pruebas', 'Dictamen', 'Fecha de entrevista', 'Recomendación Informe RH'];
 var _BASE_RECOM = { plazo_fijo:'Plazo fijo', indefinido:'Indefinido', no_contratar:'No contratar' };
 function _baseFecha(v) {
@@ -20119,7 +20322,7 @@ function _baseFila(c) {
   var res = txt(_bdResultadoTxt(c));
   return {
     'RUT': c.rut || '', 'Nombre': c.nombre || '', 'Apellido': c.apellido || '', 'Teléfono': c.telefono || '', 'Correo': c.email || '', 'Comuna': c.comuna || '',
-    'Cargo': pz.cargo || c.cargo || (PERFIL_META[c.perfil] || {}).label || '', 'Instalación': pz.instalacion || '',
+    'Cargo': pz.cargo || c.cargo || (PERFIL_META[c.perfil] || {}).label || '', 'Instalación': pz.instalacion || '', 'Zona': _vacZonaTxt(_vacZonaDe(c)),
     'Turno': pz.turno === 'otra' ? (pz.turno_otra || 'Otro') : jor, 'Llegó por': _canalTxt(c) || '',
     'Fecha de postulación': _baseFecha(c.created_at) || _baseFecha(_momentoCand(c)),
     'Etapa': getPipelineMeta(e).label, 'Fecha de la etapa': _baseFecha(h && h.ts),
@@ -20138,6 +20341,7 @@ async function exportarBaseExcel() {
     var lista = _bdOrdenar(filtrada ? _bdFiltrar(all) : all);
     if (!lista.length) { toast('No hay candidatos en esta vista para exportar', 'er'); return; }
     await _rhCargarLib(_XLSX_LIB);
+    if (!_vacLista) { try { await _vacCargar(); } catch(e) {} }   // para la columna Zona
     var hoja = XLSX.utils.json_to_sheet(lista.map(_baseFila), { header: _BASE_COLS });
     hoja['!cols'] = _BASE_COLS.map(function(k){ return { wch: { 'Nombre':20, 'Apellido':22, 'Correo':28, 'Cargo':26, 'Instalación':30, 'Motivo de rechazo':32, 'Resultado de las pruebas':28, 'Dictamen':24, 'Recomendación Informe RH':24 }[k] || 16 }; });
     hoja['!autofilter'] = { ref: hoja['!ref'] };
@@ -20230,13 +20434,16 @@ function _plContar() {
 function _plTablaHtml() {
   // Para pegar en el correo (Outlook/Gmail ignoran "white-space:nowrap"): espacios duros, atributo nowrap y anchos fijos,
   // así ninguna celda se parte en dos líneas ni se corta al pegar.
+  // La Observación es la excepción: es texto largo y, sin saltos de línea, se sale de su cuadro cuando el correo ajusta el ancho.
   var e = function(x){ return htmlEsc(x || '').replace(/ /g, '&nbsp;'); };
-  var td = 'border:1px solid #000;padding:3px 6px;font-family:Arial,sans-serif;font-size:11px;text-align:center;vertical-align:middle;white-space:nowrap';
+  var base = 'border:1px solid #000;padding:3px 6px;font-family:Arial,sans-serif;font-size:11px;text-align:center;vertical-align:middle';
+  var td = base + ';white-space:nowrap';
   return '<table id="pl-tabla" cellspacing="0" cellpadding="0" border="1" style="border-collapse:collapse;background:#fff;color:#000">'
     + '<tr>' + _PL_COLS.map(function(h){ return '<th nowrap="nowrap" style="' + td + ';background:' + _PL_AZUL + ';color:#fff;font-weight:700">' + e(h) + '</th>'; }).join('') + '</tr>'
     + _plFilas.map(function(f) {
       return '<tr>' + f.map(function(v, i) {
-        return '<td nowrap="nowrap"' + (i === 11 ? ' width="200"' : '') + ' style="' + td + (i === 11 ? ';min-width:200px' : '') + '">' + e(v) + '</td>';
+        if (i === 11) return '<td width="260" style="' + base + ';white-space:normal;word-wrap:break-word;width:260px;min-width:200px">' + htmlEsc(v || '') + '</td>';
+        return '<td nowrap="nowrap" style="' + td + '">' + e(v) + '</td>';
       }).join('') + '</tr>';
     }).join('')
     + '</table>';
@@ -20335,6 +20542,22 @@ async function _plExcel() {
   } catch(e) { toast('No se pudo generar el Excel: ' + e.message, 'er'); }
 }
 
+// Menú de etapas del encabezado de la ficha: sirve desde cualquier pestaña (antes solo estaba al final de Resumen)
+function _etapaMenu(btn, candId) {
+  var prev = document.getElementById('etapa-menu'); if (prev) { prev.remove(); return; }
+  var c = (_dbCache || []).find(function(x){ return x.id === candId; }), cur = c ? getPipelineEtapa(c) : '';
+  var m = document.createElement('div'); m.id = 'etapa-menu'; m.className = 'etapa-menu';
+  m.innerHTML = PIPELINE_STAGES.map(function(st){
+    return '<button type="button" class="' + (st.id === cur ? 'on' : '') + '" data-et="' + st.id + '"><i class="pb-dot" style="background:' + st.color + '"></i>' + htmlEsc(st.label) + '</button>';
+  }).join('');
+  var r = btn.getBoundingClientRect();
+  m.style.top = (r.bottom + 4) + 'px'; m.style.right = Math.max(8, window.innerWidth - r.right) + 'px';
+  document.body.appendChild(m);
+  var cerrar = function(e){ if (e && m.contains(e.target)) return; m.remove(); document.removeEventListener('mousedown', cerrar, true); };
+  m.onclick = function(e){ var b = e.target.closest('button[data-et]'); if (!b) return; var et = b.dataset.et; m.remove(); document.removeEventListener('mousedown', cerrar, true); if (et !== cur) drawerSetEtapa(candId, et); };
+  setTimeout(function(){ document.addEventListener('mousedown', cerrar, true); }, 0);
+}
+
 async function drawerSetEtapa(candId, etapa) {
   try {
     var mot = null;
@@ -20350,7 +20573,9 @@ async function drawerSetEtapa(candId, etapa) {
     var c = all.find(function(x){ return x.id === candId; });
     if (c) {
       _renderDrawerHeader(c);
-      _switchDrawerTab('resumen', c);
+      var tab = _drawerActiveTab || 'resumen';
+      if (tab !== 'entrevistas') _switchDrawerTab(tab, c);
+      else document.querySelectorAll('#drawer-tabs .drawer-tab-btn').forEach(function(b){ b.classList.toggle('active', /entrevistas/.test(b.getAttribute('onclick') || '')); });
     }
     toast(getPipelineMeta(etapa).icon + ' Movido a ' + getPipelineMeta(etapa).label, 'ok');
     _bdRenderCuerpo();   // el tablero o la tabla de fondo
