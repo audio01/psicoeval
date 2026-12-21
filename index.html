@@ -7426,7 +7426,7 @@ function onDisclaimerChange() {
 
 function startTests() {
   S.selectedTests = S.candidate.tests;
-  S.allQs = buildQuestions(S.candidate.perfil);
+  S.allQs = buildQuestions(S.candidate.perfil, S.selectedTests);
   S.answers = {};
   S.gameResults = {};
   S.blockTimes = {};
@@ -7452,6 +7452,7 @@ var _timerSeconds = 0;          // segundos que quedan en la prueba actual (si t
 var _timerInterval = null;
 var _tabHidden = false;
 var _timerPaused = false;       // true en pruebas sin reloj
+var _relojEnEspera = false;     // la prueba empezó mientras la persona estaba fuera: su reloj parte al volver
 
 // El cronómetro se basa en el reloj real, no en contar ticks: en el celular el navegador
 // suspende los intervalos cuando la persona cambia de app. Al volver, en una prueba con
@@ -7478,6 +7479,7 @@ function _relojPrueba(tid) {
 function startTestTimer() {
   if (!S.inicioSesion) S.inicioSesion = Date.now();
   _timerLastTick = Date.now();
+  _relojEnEspera = false;
   if (_timerInterval) clearInterval(_timerInterval);
   if (_sesionVencida()) { timeExpired(); return; }
   _timerInterval = setInterval(_timerTick, 1000);
@@ -7502,6 +7504,8 @@ function _timerTick() {
   if (_sesionVencida()) { clearInterval(_timerInterval); _timerInterval = null; timeExpired(); return; }
   // Pruebas sin reloj: no se descuenta nada
   if (_timerPaused) return;
+  // Si el tiempo de la prueba anterior se agotó estando fuera, la nueva aún no se ha visto: no se descuenta
+  if (_relojEnEspera) { if (_tabHidden) return; _relojEnEspera = false; }
   var blk = S.testBlocks && S.testBlocks[S.blockIdx];
   if (!blk) return;
   // Fuera de la ventana el tiempo corre al doble
@@ -7521,6 +7525,7 @@ function _avanzarPorTiempo() {
   if (S.blockStartTime) _recordBlockTime(blk.testId);
   if (S.blockIdx === S.testBlocks.length - 1) { stopTestTimer(); finishTests(); return; }
   showTimerWarning('⏱ Terminó el tiempo de esta prueba. Pasamos a la siguiente.');
+  _relojEnEspera = _tabHidden;
   S.blockIdx++; saveTestProgress(); renderTestBlock();
 }
 
@@ -14530,6 +14535,8 @@ function clearTestProgress() {
 
 function resumeTestProgress() {
   var p = loadTestProgress();
+  // El aviso de evaluación pendiente se quita al continuar: en celular tapaba Siguiente/Finalizar
+  var rb = document.getElementById('resume-banner'); if (rb) rb.remove();
   if (!p) return;
   S.candidate     = p.candidate;
   S.answers       = p.answers || {};
@@ -14545,7 +14552,10 @@ function resumeTestProgress() {
   S.inicioSesion = p.inicioSesion || p.savedAt || Date.now();
   S.integrity.reingresos = (S.integrity.reingresos || 0) + 1;
   S.integrity.segundos_ausente = (S.integrity.segundos_ausente || 0) + Math.max(0, Math.round((Date.now() - (p.savedAt || Date.now())) / 1000));
-  S.allQs         = buildQuestions(S.candidate.perfil);
+  // Las preguntas salen de las pruebas de esta evaluación, no de la batería actual del cargo:
+  // al retomar, la configuración puede no haber cargado aún (celular lento) o haber cambiado,
+  // y una prueba que faltara ahí (p. ej. matrices) se saltaría sin aviso.
+  S.allQs         = buildQuestions(S.candidate.perfil, S.selectedTests);
   S.testBlocks    = S.selectedTests.map(function(tid) {
     return { testId: tid, qs: S.allQs.filter(function(q){ return q.testId === tid; }) };
   });
