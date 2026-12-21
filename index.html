@@ -14535,6 +14535,8 @@ function clearTestProgress() {
 
 function resumeTestProgress() {
   var p = loadTestProgress();
+  // El aviso de evaluación pendiente se quita al continuar: en celular tapaba Siguiente/Finalizar
+  var rb = document.getElementById('resume-banner'); if (rb) rb.remove();
   if (!p) return;
   S.candidate     = p.candidate;
   S.answers       = p.answers || {};
