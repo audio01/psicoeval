@@ -12,6 +12,10 @@
   const pausa = ms => new Promise(r => setTimeout(r, ms));
   async function esperar(f, ms) { for (let t = 0; ; t += 100) { const r = f(); if (r || t >= ms) return r; await pausa(100); } }
 
+  // Avisos preparados con una ventana anterior de PsicoEval, que no pedía estos datos
+  if (!aviso.nivel) aviso.nivel = { guardia: 'Operario', auxiliar_aseo: 'Auxiliar', conductor: 'Operario', supervisor: 'Supervisor', jefatura: 'Jefatura', administrativo: 'Administrativo', prevencionista: 'Profesional' }[aviso.perfil] || '';
+  if (!aviso.certificado && /\bos-?10\b/i.test(aviso.descripcion)) aviso.certificado = /\bspd\b/i.test(aviso.descripcion) ? 'os10_o_spd' : 'os10';
+
   // ── Qué opción elegir en cada lista de la BNE ──
   const cargo = norm(aviso.puesto);
   // Supervisor y jefatura no tienen una ocupación equivalente en la lista: las elige la persona
@@ -170,6 +174,13 @@
   }
   async function llegar() {
     const ruta = location.pathname;
+    // El ingreso con ClaveÚnica ocurre en otro sitio, donde la extensión no actúa: la clave la pone la persona o Chrome
+    if (ruta === '/login') {
+      const clave = [...document.querySelectorAll('main button,button')].find(b => seVe(b) && letras(b.textContent + ((b.querySelector('img') || {}).alt || '')) === 'claveunica');
+      if (clave && unaVez('login')) { decir('Abriendo ClaveÚnica. Ingrese ahí y después sigo solo.'); clave.click(); return; }
+      decir('Inicie sesión en la BNE. Después sigo solo.'); return;
+    }
+    if ((ruta === '/' || ruta === '/home') && unaVez('inicio')) { decir('Abriendo la BNE…'); location.href = document.querySelector('header a[href="/login"],a.bne-header__btn[href="/login"]') ? '/login' : RUTA; return; }
     if (ruta === '/seleccionar-modulo') {
       const empresas = () => [...document.querySelectorAll('main button[aria-label^="Ingresar a "]')].filter(seVe);
       const cerrada = [...document.querySelectorAll('main button[aria-expanded=false]')].find(b => rotulo(b).startsWith('empresa'));
