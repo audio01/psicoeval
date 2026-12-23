@@ -36,13 +36,15 @@
     };
   }
 
-  // ── Campos, por el id que tienen en la BNE. Las dos casillas no tienen id fijo: se buscan por su texto ──
+  // ── Campos, por el id que tienen en la BNE. Las casillas no tienen id fijo: se buscan por su texto ──
   const CAMPOS = [
     { id: 'tituloOferta', nombre: 'Título del empleo', valor: aviso.puesto },
     { id: 'ocupacion', nombre: 'Ocupación', valor: OCUPACION[aviso.perfil] ? aviso.puesto : '', lista: es(OCUPACION[aviso.perfil]) },
     { id: 'descripcion', nombre: 'Descripción del empleo', valor: aviso.descripcion },
     { id: 'idNivelCargo', nombre: 'Nivel del cargo', valor: aviso.nivel, lista: igual(aviso.nivel) },
     { casilla: /empresa sea confidencial/, nombre: 'Empresa confidencial', valor: aviso.confidencial ? 'Sí' : '' },
+    // Servicio gratuito que dan las OMIL. Si la BNE no lo ofrece, la oferta sigue sin él y se avisa
+    { casilla: /servicio de intermediacion/, nombre: 'Servicio de la OMIL', valor: aviso.omil ? 'Sí' : '', opcional: true },
     { id: 'tipoContrato', nombre: 'Tipo de contrato', valor: aviso.contrato, lista: es(CONTRATO[aviso.contrato]) },
     { id: 'tipoJornada', nombre: 'Jornada de trabajo', valor: aviso.jornada, lista: es(JORNADA[aviso.jornada]) },
     { id: 'codigoRangoSalarial', nombre: 'Rango salarial', valor: aviso.sueldo ? '$' + aviso.sueldo.toLocaleString('es-CL') : '', lista: enRango(aviso.sueldo) },
@@ -233,7 +235,9 @@
   async function enviar(b) {
     if (!envioDesde || ultimoCambio > envioDesde) envioDesde = Date.now();   // si la persona toca algo, la espera parte de nuevo
     const falta = Math.ceil((envioDesde + ESPERA_ENVIO - Date.now()) / 1000);
-    if (falta > 0) { decir('La oferta está llena. Se envía a validación en ' + falta + ' s. Presione Pausar para revisarla antes.'); return; }
+    if (falta > 0) {
+      const omitido = CAMPOS.filter(c => !estado.has(c)).map(c => c.nombre);
+      decir('La oferta está llena.' + (omitido.length ? ' La BNE no mostró: ' + omitido.join(', ') + '.' : '') + ' Se envía a validación en ' + falta + ' s. Presione Pausar para revisarla antes.'); return; }
     // El aviso se borra antes de enviar: así ni una recarga ni otra pestaña lo repiten
     const guardado = await chrome.storage.local.get('creado');
     if (pausado) return;
@@ -330,7 +334,7 @@
     if (faltan.length) { decir('Complete usted: ' + faltan.join(', ') + '. Después sigo solo.'); return; }
     const b = f.querySelector('button[type=submit]');
     if (!b || rotulo(b) !== 'siguiente') {
-      const sin = CAMPOS.filter(c => estado.get(c) !== 'ok').map(c => c.nombre);
+      const sin = CAMPOS.filter(c => estado.get(c) !== 'ok' && !(c.opcional && !estado.has(c))).map(c => c.nombre);
       if (sin.length) decir('Revise usted: ' + sin.join(', ') + '. Después presione Enviar a validación.');
       // Si el formulario ya traía datos al abrirlo, puede ser otra oferta: no se envía sola
       else if (!aviso.enviar || previo || !b || rotulo(b) !== 'enviar a validacion') decir('La oferta está llena. Revísela y presione Enviar a validación usted.');

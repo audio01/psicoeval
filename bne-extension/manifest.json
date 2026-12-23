@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "PsicoEval → BNE",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "description": "Publica en la BNE los avisos de PsicoEval, muestra su estado y ayuda a bajarlos.",
   "permissions": ["storage"],
   "content_scripts": [

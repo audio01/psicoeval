@@ -6,7 +6,7 @@
 
   const TEXTO = { puesto: 100, descripcion: 2000, comuna: 80, region: 80, perfil: 60, inicio: 10, incorporacion: 10, duracion: 20, jornada: 40, contrato: 40, nivel: 40, certificado: 20, estudios: 80, curso: 80, vacante: 40 };
   const NUMERO = ['vacantes', 'sueldo'];
-  const SI_NO = ['mostrarSueldo', 'confidencial', 'enviar'];
+  const SI_NO = ['mostrarSueldo', 'confidencial', 'enviar', 'omil'];
 
   function limpiar(a) {
     const o = {};

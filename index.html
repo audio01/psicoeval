@@ -6603,7 +6603,7 @@ async function _vacGuardarForm(id) {
 // ── Publicar aviso en la BNE (Bolsa Nacional de Empleo) ──
 // El panel prepara el aviso y la extensión del navegador (carpeta bne-extension) completa con él el formulario
 // de la BNE. Al terminar la envía a validación, si esa opción quedó marcada en la ventana.
-var _BNE_URL = 'https://www.bne.cl/empresa/ofertas/nuevaOferta', _BNE_ZIP = 'bne-extension.zip', _BNE_EXT_VER = '1.8.0', LS_BNE = 'psicoeval_bne';
+var _BNE_URL = 'https://www.bne.cl/empresa/ofertas/nuevaOferta', _BNE_ZIP = 'bne-extension.zip', _BNE_EXT_VER = '1.9.0', LS_BNE = 'psicoeval_bne';
 // Primera comuna de cada región en COMUNAS_CL (que va de norte a sur)
 var _BNE_REGIONES = [['Arica', 'Arica y Parinacota'], ['Iquique', 'Tarapacá'], ['Antofagasta', 'Antofagasta'], ['Copiapó', 'Atacama'], ['La Serena', 'Coquimbo'],
   ['Valparaíso', 'Valparaíso'], ['Santiago', 'Metropolitana'], ['Rancagua', 'O\'Higgins'], ['Talca', 'Maule'], ['Chillán', 'Ñuble'], ['Concepción', 'Biobío'],
@@ -6715,6 +6715,7 @@ function _bneAbrir(id) {
     + '<label class="bne-ck"><input type="checkbox" id="bne-medio" checked onchange="_bneRequisito(_BNE_MEDIO, this.checked)">Exigir cuarto medio completo</label>'
     + '<label class="bne-ck"><input type="checkbox" id="bne-os10"' + (_bneExigeOs10(v) ? ' checked' : '') + ' onchange="_bneRequisito(_BNE_OS10, this.checked)">Exigir curso OS-10 vigente</label>'
     + (v.sueldo_liquido ? '<label class="bne-ck"><input type="checkbox" id="bne-sue"' + (g.mostrarSueldo === false ? '' : ' checked') + '>Mostrar el sueldo (' + e(_vacSueldo(v.sueldo_liquido)) + ')</label>' : '')
+    + '<label class="bne-ck" title="La oficina laboral de la municipalidad ayuda a buscar candidatos. Es gratis."><input type="checkbox" id="bne-omil"' + (g.omil === false ? '' : ' checked') + '>Pedir el servicio de intermediación de la OMIL</label>'
     + '<label class="bne-ck"><input type="checkbox" id="bne-conf"' + (g.confidencial ? ' checked' : '') + '>Ocultar el nombre de la empresa (sale como Confidencial)</label>'
     + '<label class="bne-ck"><input type="checkbox" id="bne-env"' + (g.enviar === false ? '' : ' checked') + ' onchange="document.getElementById(\'bne-ir\').textContent = this.checked ? \'Llenar y enviar\' : \'Llenar en la BNE\'">Enviar a validación al terminar de llenar</label>'
     + (ext === 'ok' ? '<div class="field" style="margin:18px 0 0"><label for="bne-cod">¿Este cargo ya tiene un aviso en la BNE?</label><div style="display:flex;gap:8px"><input id="bne-cod" class="rh-in" placeholder="Código, por ejemplo 2026-123456" value="' + e((_bneAvisos[id] || {}).codigo || '') + '"><button class="rs-btn" onclick="_bneVincular(\'' + e(id) + '\')">Vincular</button></div></div>' : '')
@@ -6734,11 +6735,11 @@ function _bneEnviar(id) {
     vacantes: num('bne-vac'), nivel: val('bne-niv'), inicio: val('bne-ini'), duracion: val('bne-dur'), incorporacion: val('bne-inc'),
     jornada: val('bne-jor'), contrato: val('bne-con'), estudios: el('bne-medio').checked ? _BNE_MEDIO : '', curso: el('bne-os10').checked ? _BNE_OS10 : '',
     vacante: id, certificado: el('bne-os10').checked ? 'os10' : v.certificado === 'os10' ? '' : v.certificado || '',
-    sueldo: v.sueldo_liquido || null, mostrarSueldo: !!(el('bne-sue') && el('bne-sue').checked), confidencial: el('bne-conf').checked, enviar: el('bne-env').checked };
+    sueldo: v.sueldo_liquido || null, mostrarSueldo: !!(el('bne-sue') && el('bne-sue').checked), confidencial: el('bne-conf').checked, enviar: el('bne-env').checked, omil: el('bne-omil').checked };
   if (!a.puesto || !a.descripcion || !a.comuna || !a.inicio || !a.incorporacion || !(a.vacantes > 0) || !a.nivel || !a.contrato) { toast('Complete los campos con *', 'er'); return; }
   var nv = _vacNombreVisible({ instalacion: v.instalacion, cargo_nombre: a.puesto, detalle: a.descripcion });
   if (nv) { toast('El nombre de la instalación aparece en ' + nv + '. Quítelo de ahí.', 'er'); return; }
-  try { localStorage.setItem(LS_BNE, JSON.stringify(Object.assign(JSON.parse(localStorage.getItem(LS_BNE) || '{}') || {}, { duracion: a.duracion, jornada: a.jornada, contrato: a.contrato, confidencial: a.confidencial, enviar: a.enviar },
+  try { localStorage.setItem(LS_BNE, JSON.stringify(Object.assign(JSON.parse(localStorage.getItem(LS_BNE) || '{}') || {}, { duracion: a.duracion, jornada: a.jornada, contrato: a.contrato, confidencial: a.confidencial, enviar: a.enviar, omil: a.omil },
     el('bne-sue') ? { mostrarSueldo: a.mostrarSueldo } : {}))); } catch(err) {}
   // La extensión confirma que guardó el aviso y recién ahí se abre la BNE (sigue siendo el mismo clic)
   var btn = el('bne-ir'), espera; btn.disabled = true;
