@@ -265,6 +265,13 @@
       const codigo = (t.match(/\b\d{4}-\d+\b/) || [''])[0];
       enviado = true; enviando = 0;
       await chrome.storage.local.remove(['aviso', 'creado']);
+      if (codigo && aviso.vacante) {   // PsicoEval muestra el estado de este aviso junto al cargo
+        const { avisos = {} } = await chrome.storage.local.get('avisos');
+        if ((avisos[aviso.vacante] || {}).codigo !== codigo) {
+          avisos[aviso.vacante] = { codigo, estado: 'Pendiente de validar', fin: '', candidatos: 0, visto: Date.now() };
+          await chrome.storage.local.set({ avisos });
+        }
+      }
       decir('Oferta enviada a validación' + (codigo ? ', código ' + codigo : '') + '. Cuando la BNE la apruebe, se publicará.');
       return;
     }

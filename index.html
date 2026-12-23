@@ -1773,6 +1773,7 @@ body.adm .pub-aura i{animation:none}   /* estático: el vidrio no recompone en c
 .vac-inv .ico{width:13px;height:13px}
 .vac-inv:hover{background:var(--accent);color:#fff}
 .vac-inv[disabled]{opacity:.35;cursor:not-allowed;background:transparent;color:var(--ink3);border-color:var(--border)}
+.vac-av{align-self:flex-start;font-size:11.5px;font-weight:700;color:var(--ink3);text-decoration:none;white-space:nowrap}.vac-av.on{color:#15803d}.vac-av:hover{text-decoration:underline}[data-theme="dark"] .vac-av.on{color:#4ade80}
 .vac-bne{background:transparent}#bne-ir[disabled]{opacity:.4;cursor:not-allowed}
 @media (max-width:640px){.vac-l .vac-bne{display:none}}
 .bne-pasos{margin:0;padding-left:20px;font-size:13px;line-height:1.6;color:var(--ink2)}.ch-aviso .bne-pasos b{display:inline}.bne-pasos a{color:var(--accent);font-weight:600}
@@ -6405,7 +6406,7 @@ async function renderVacantesTab() {
   box.innerHTML = '<div class="vac-barra"><div class="vac-buscar"><svg class="ico"><use href="#i-search"/></svg>'
     + '<input id="vac-q" type="search" placeholder="Buscar instalación, comuna o cargo" value="' + htmlEsc(_vacQ) + '" oninput="_vacQ=this.value;_vacPintar()"></div>'
     + '<div class="vac-seg" id="vac-seg"></div><div class="vac-seg vac-zonas" id="vac-zonas"></div></div><div id="vac-lista"></div>';
-  _vacPintar();
+  _vacPintar(); if (S.role === 'admin') _bnePedirAvisos();
   if (_scroll) { var _main = document.getElementById('admin-main'); if (_main) _main.scrollTop = _scroll; }
 }
 // Lista compacta: una línea por instalación; el detalle se despliega al hacer clic
@@ -6462,12 +6463,12 @@ function _vacPintar() {
         + '<span class="vac-dot" title="' + (v.activa ? 'Activa' : 'Inactiva') + '"></span>'
         + '<div class="vac-gi">' + (idx === 0 ? '<b title="' + htmlEsc(v0.instalacion) + '">' + htmlEsc(v0.instalacion) + '</b>' + (v0.zona ? '<em class="vac-zona z-' + v0.zona + '">' + _vacZonaTxt(v0.zona) + '</em>' : '') + _vacVerHtml(v0) : '') + '</div>'
         + '<div class="vac-nom"><b title="' + htmlEsc(_vacCargoTxt(v)) + '">' + htmlEsc(_vacCargoTxt(v)) + '</b>'
-        + (sub ? '<span>' + sub + '</span>' : '') + '</div>'
+        + (sub ? '<span>' + sub + '</span>' : '') + (admin ? _bneEstadoHtml(v.id) : '') + '</div>'
         + (function(){ var n = _vacEnProceso(v), t = 'Personas en proceso en este cargo, en cualquier etapa (sin rechazados ni contratados). ' + htmlEsc(_vacCuposTxt(v));
             return n ? '<button class="vac-n vac-n-b" onclick="event.stopPropagation();_vacProcesoAbrir(\'' + id + '\')" title="' + t + ' Clic para ver a las personas."><b>' + n + '</b> en proceso</button>'
                      : '<span class="vac-n" title="' + t + '"><b>0</b> en proceso</span>'; })()
         + (admin ? '<button class="vac-inv" onclick="event.stopPropagation();_invRapidoVacante(\'' + id + '\',this)" title="' + (v.activa ? 'Crea un link nuevo de un solo uso para este cargo y copia el mensaje para WhatsApp' : 'Active el cargo para invitar') + '"' + (v.activa ? '' : ' disabled') + '><svg class="ico"><use href="#i-send"/></svg>Invitar</button>'
-          + '<button class="vac-inv vac-bne" onclick="event.stopPropagation();_bneAbrir(\'' + id + '\')" title="' + (v.activa ? 'Preparar el aviso de este cargo y completarlo en la Bolsa Nacional de Empleo' : 'Active el cargo para publicar un aviso') + '"' + (v.activa ? '' : ' disabled') + '>Publicar aviso</button>'
+          + ((_bneEstado(v.id) || {}).vivo ? '<button class="vac-inv vac-bne" onclick="event.stopPropagation();_bneBajar(\'' + id + '\')" title="Desactivar en la BNE el aviso de este cargo">Bajar aviso</button>' : '<button class="vac-inv vac-bne" onclick="event.stopPropagation();_bneAbrir(\'' + id + '\')" title="' + (v.activa ? 'Preparar el aviso de este cargo y completarlo en la Bolsa Nacional de Empleo' : 'Active el cargo para publicar un aviso') + '"' + (v.activa ? '' : ' disabled') + '>Publicar aviso</button>')
           + '<div class="vac-sw' + (v.activa ? ' on' : '') + '" role="switch" aria-checked="' + v.activa + '" title="' + (v.activa ? 'Activa: clic para desactivar' : 'Inactiva: clic para activar') + '" onclick="event.stopPropagation();_vacActivar(\'' + id + '\',' + !v.activa + ')"><i></i></div>' : '')
         + '<svg class="ico vac-chev"><use href="#i-chev"/></svg></div>'
         + '<div class="vac-det">'
@@ -6480,6 +6481,7 @@ function _vacPintar() {
         + (admin ? '<div class="vac-acc">'
           + '<button class="rs-btn" onclick="_vacEditar(\'' + id + '\')"><svg class="ico"><use href="#i-edit"/></svg>Editar</button>'
           + '<button class="rs-btn" onclick="_vacEditar(null, \'' + id + '\')" title="Agregar otro cargo a esta instalación, con sus mismos datos">+ Agregar cargo</button>'
+          + (_bneEstado(v.id) ? '<button class="rs-btn" onclick="_bneAbrir(\'' + id + '\')" title="Publicar otro aviso o cambiar el código vinculado">Aviso ' + htmlEsc(_bneEstado(v.id).codigo) + '</button>' : '')
           + '<button class="rs-btn vac-del" onclick="_vacEliminar(\'' + id + '\')"><svg class="ico"><use href="#i-trash"/></svg>Eliminar</button></div>' : '')
         + '</div></div>';
     });
@@ -6601,7 +6603,7 @@ async function _vacGuardarForm(id) {
 // ── Publicar aviso en la BNE (Bolsa Nacional de Empleo) ──
 // El panel prepara el aviso y la extensión del navegador (carpeta bne-extension) completa con él el formulario
 // de la BNE. Al terminar la envía a validación, si esa opción quedó marcada en la ventana.
-var _BNE_URL = 'https://www.bne.cl/empresa/ofertas/nuevaOferta', _BNE_ZIP = 'bne-extension.zip', _BNE_EXT_VER = '1.7.0', LS_BNE = 'psicoeval_bne';
+var _BNE_URL = 'https://www.bne.cl/empresa/ofertas/nuevaOferta', _BNE_ZIP = 'bne-extension.zip', _BNE_EXT_VER = '1.8.0', LS_BNE = 'psicoeval_bne';
 // Primera comuna de cada región en COMUNAS_CL (que va de norte a sur)
 var _BNE_REGIONES = [['Arica', 'Arica y Parinacota'], ['Iquique', 'Tarapacá'], ['Antofagasta', 'Antofagasta'], ['Copiapó', 'Atacama'], ['La Serena', 'Coquimbo'],
   ['Valparaíso', 'Valparaíso'], ['Santiago', 'Metropolitana'], ['Rancagua', 'O\'Higgins'], ['Talca', 'Maule'], ['Chillán', 'Ñuble'], ['Concepción', 'Biobío'],
@@ -6622,6 +6624,48 @@ function _bneExt() {
   var a = v.split('.'), b = _BNE_EXT_VER.split('.');
   for (var i = 0; i < 3; i++) if (+a[i] !== +b[i]) return +a[i] > +b[i] ? 'ok' : 'vieja';
   return 'ok';
+}
+// Avisos ya enviados, por cargo. Los guarda la extensión en este navegador y los actualiza al abrir Mis ofertas en la BNE
+var _BNE_OFERTAS = 'https://www.bne.cl/empresa/misOfertas', _bneAvisos = {};
+window.addEventListener('message', function(m) {
+  if (m.source !== window || !m.data || m.data.de !== 'psicoeval-bne' || m.data.tipo !== 'avisos') return;
+  _bneAvisos = m.data.avisos || {};
+  if (document.getElementById('vac-lista')) _vacPintar();
+});
+function _bnePedirAvisos() { window.postMessage({ de: 'psicoeval', tipo: 'avisos-pedir' }, window.location.origin); }
+// Estado del aviso de un cargo: { txt, vivo, codigo } o null si no tiene
+function _bneEstado(id) {
+  var a = _bneAvisos[id]; if (!a) return null;
+  var n = _vacNorm(a.estado), fin = a.fin && a.fin < _bneFecha(0), t = !n ? 'sin revisar' : /pendiente/.test(n) ? 'en validación' : fin && !/rechazad|desactivad/.test(n) ? 'cerrado' : /publicad/.test(n) ? 'publicado'
+    : { cerrada:'cerrado', desactivada:'bajado', rechazada:'rechazado', finalizada:'cerrado', caducada:'cerrado', vencida:'cerrado' }[n] || a.estado.toLowerCase();
+  return { txt: t, vivo: !/^(cerrado|bajado|rechazado)$/.test(t), codigo: a.codigo, candidatos: a.candidatos, visto: a.visto };
+}
+function _bneEstadoHtml(id) {
+  var s = _bneEstado(id); if (!s) return '';
+  return '<a class="vac-av' + (s.txt === 'publicado' ? ' on' : '') + '" href="' + _BNE_OFERTAS + '" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" title="Aviso ' + htmlEsc(s.codigo) + (s.visto ? '. Revisado el ' + htmlEsc(new Date(s.visto).toLocaleString('es-CL', { dateStyle: 'short', timeStyle: 'short' })) : '') + '. El estado se actualiza al abrir Mis ofertas en la BNE.">Aviso ' + htmlEsc(s.txt) + (s.candidatos ? ' · ' + s.candidatos + (s.candidatos === 1 ? ' candidato' : ' candidatos') : '') + '</a>';
+}
+async function _bneBajar(id) {
+  var s = _bneEstado(id), v = (_vacLista || []).find(function(x){ return x.id === id; }); if (!s || !v) return;
+  if (!(await appConfirm('¿Bajar de la BNE el aviso ' + htmlEsc(s.codigo) + ' de ' + htmlEsc(_vacCargoTxt(v)) + ' (' + htmlEsc(v.instalacion) + ')? Dejará de recibir postulantes. Se abrirá la BNE para terminarlo.'))) return;
+  // La ventana se abre en el mismo clic; el aviso queda guardado antes de que cargue la BNE
+  var oir = function(m) {
+    if (m.source !== window || !m.data || m.data.de !== 'psicoeval-bne' || m.data.tipo !== 'bajar-guardado') return;
+    clearTimeout(espera); window.removeEventListener('message', oir);
+    if (!m.data.ok) { toast('La extensión no respondió. Recargue la página e intente de nuevo.', 'er'); return; }
+    var w = window.open(_BNE_OFERTAS, '_blank');
+    if (w) w.opener = null; else toast('El navegador bloqueó la ventana. Presione Ver ofertas en la BNE para seguir.', 'er');
+  };
+  var espera = setTimeout(function(){ window.removeEventListener('message', oir); toast('La extensión no respondió. Recargue la página e intente de nuevo.', 'er'); }, 2000);
+  window.addEventListener('message', oir);
+  window.postMessage({ de: 'psicoeval', tipo: 'aviso-bajar', codigo: s.codigo }, window.location.origin);
+}
+// Para un aviso publicado antes o directamente en la BNE
+function _bneVincular(id) {
+  var c = document.getElementById('bne-cod').value.trim();
+  if (c && !/^\d{4}-\d{1,10}$/.test(c)) { toast('Escriba el código como aparece en la BNE, por ejemplo 2026-123456', 'er'); return; }
+  window.postMessage({ de: 'psicoeval', tipo: 'aviso-vincular', vacante: id, codigo: c }, window.location.origin);
+  document.getElementById('bne-overlay').remove();
+  toast(c ? 'Aviso ' + c + ' vinculado. Abra Ver ofertas en la BNE para traer su estado.' : 'El cargo quedó sin aviso vinculado', 'ok');
 }
 // Requisitos que van en todos los avisos: cuarto medio, y curso OS-10 en los cargos de seguridad (salvo que la instalación acepte SPD)
 var _BNE_MEDIO = 'Cuarto medio completo (científico humanista o técnico profesional)', _BNE_OS10 = 'Curso OS-10 vigente';
@@ -6673,6 +6717,7 @@ function _bneAbrir(id) {
     + (v.sueldo_liquido ? '<label class="bne-ck"><input type="checkbox" id="bne-sue"' + (g.mostrarSueldo === false ? '' : ' checked') + '>Mostrar el sueldo (' + e(_vacSueldo(v.sueldo_liquido)) + ')</label>' : '')
     + '<label class="bne-ck"><input type="checkbox" id="bne-conf"' + (g.confidencial ? ' checked' : '') + '>Ocultar el nombre de la empresa (sale como Confidencial)</label>'
     + '<label class="bne-ck"><input type="checkbox" id="bne-env"' + (g.enviar === false ? '' : ' checked') + ' onchange="document.getElementById(\'bne-ir\').textContent = this.checked ? \'Llenar y enviar\' : \'Llenar en la BNE\'">Enviar a validación al terminar de llenar</label>'
+    + (ext === 'ok' ? '<div class="field" style="margin:18px 0 0"><label for="bne-cod">¿Este cargo ya tiene un aviso en la BNE?</label><div style="display:flex;gap:8px"><input id="bne-cod" class="rh-in" placeholder="Código, por ejemplo 2026-123456" value="' + e((_bneAvisos[id] || {}).codigo || '') + '"><button class="rs-btn" onclick="_bneVincular(\'' + e(id) + '\')">Vincular</button></div></div>' : '')
     + '</div><div class="rh-pie"><button class="rs-btn" onclick="_bneCopiar()">Copiar texto</button><span style="margin-right:auto"></span>'
     + '<button class="rs-btn" onclick="document.getElementById(\'bne-overlay\').remove()">Cancelar</button>'
     + '<button class="rs-btn prim" id="bne-ir"' + (ext ? '' : ' disabled title="Primero instale la extensión"') + ' onclick="_bneEnviar(\'' + e(id) + '\')">' + (g.enviar === false ? 'Llenar en la BNE' : 'Llenar y enviar') + '</button></div></div>';
@@ -6688,7 +6733,7 @@ function _bneEnviar(id) {
   var a = { puesto: val('bne-puesto'), descripcion: val('bne-desc'), perfil: _perfilBase(v.perfil), comuna: val('bne-com'), region: _bneRegionDe(val('bne-com')),
     vacantes: num('bne-vac'), nivel: val('bne-niv'), inicio: val('bne-ini'), duracion: val('bne-dur'), incorporacion: val('bne-inc'),
     jornada: val('bne-jor'), contrato: val('bne-con'), estudios: el('bne-medio').checked ? _BNE_MEDIO : '', curso: el('bne-os10').checked ? _BNE_OS10 : '',
-    certificado: el('bne-os10').checked ? 'os10' : v.certificado === 'os10' ? '' : v.certificado || '',
+    vacante: id, certificado: el('bne-os10').checked ? 'os10' : v.certificado === 'os10' ? '' : v.certificado || '',
     sueldo: v.sueldo_liquido || null, mostrarSueldo: !!(el('bne-sue') && el('bne-sue').checked), confidencial: el('bne-conf').checked, enviar: el('bne-env').checked };
   if (!a.puesto || !a.descripcion || !a.comuna || !a.inicio || !a.incorporacion || !(a.vacantes > 0) || !a.nivel || !a.contrato) { toast('Complete los campos con *', 'er'); return; }
   var nv = _vacNombreVisible({ instalacion: v.instalacion, cargo_nombre: a.puesto, detalle: a.descripcion });
