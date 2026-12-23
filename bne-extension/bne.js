@@ -1,6 +1,7 @@
 // En la BNE: muestra un panel con el aviso preparado en PsicoEval y llena "Nueva oferta" solo, paso a paso.
 // Llena lo que está vacío, avanza con Siguiente y se detiene donde falta una respuesta de la persona.
-// Nunca presiona "Enviar a validación": eso lo hace la persona después de revisar.
+// Presiona "Enviar a validación" solo si se marcó en PsicoEval y todo quedó completo, tras una espera en que se puede
+// pausar. Cada aviso se envía una sola vez.
 (async function () {
   const VIGENCIA = 12 * 3600 * 1000, RUTA = '/empresa/ofertas/nuevaOferta';
   const { aviso, creado } = await chrome.storage.local.get(['aviso', 'creado']);
@@ -52,7 +53,10 @@
     { id: 'diasPublicacion', nombre: 'Días de publicación', valor: aviso.duracion, lista: igual2(aviso.duracion) },
     { id: 'vacantesRequeridas', nombre: 'Vacantes requeridas', valor: aviso.vacantes ? String(aviso.vacantes) : '' },
     { id: 'fechaIncorporacion', nombre: 'Fecha de incorporación', fecha: aviso.incorporacion },
-    { casilla: /mostrar el sueldo/, nombre: 'Mostrar el sueldo', valor: aviso.sueldo && aviso.mostrarSueldo ? 'Sí' : '' }
+    { casilla: /mostrar el sueldo/, nombre: 'Mostrar el sueldo', valor: aviso.sueldo && aviso.mostrarSueldo ? 'Sí' : '' },
+    // La BNE obliga a indicar el tipo de enseñanza media y acepta uno solo: la descripción aclara que sirven los dos
+    { grupo: 'educacion', nombre: 'Cuarto medio', valor: aviso.estudios, contiene: 'educacion media completa', anadir: g => anadirMedia(g) },
+    { grupo: 'capacitacion y otros cursos', nombre: 'Curso', valor: aviso.curso, contiene: norm(aviso.curso), anadir: g => anadirCurso(g) }
   ].map(c => Object.assign(c, { valor: c.fecha ? c.fecha.split('-').reverse().join('/') : c.valor })).filter(c => c.valor);
   function igual2(v) { return t => norm(t) === norm(v); }
 
@@ -60,13 +64,16 @@
   const formulario = () => { const t = document.getElementById('tituloOferta'); return t && t.closest('form'); };
   const seVe = el => el.getClientRects().length > 0;
   function control(c) {
+    // Con algo agregado, el título pasa a decir "Educación1 añadido"
+    if (c.grupo) return [...formulario().querySelectorAll('[role=group]')].find(g => norm((g.querySelector('h3') || {}).textContent).startsWith(c.grupo));
     if (!c.casilla) return document.getElementById(c.id);
     const l = [...formulario().querySelectorAll('label')].find(x => c.casilla.test(norm(x.textContent)));
     return l && document.getElementById(l.htmlFor);
   }
   const caja = el => el.closest('.p-dropdown,.p-multiselect,.p-calendar') || el;
   const visible = el => seVe(caja(el)) || !!(el.labels && el.labels[0] && seVe(el.labels[0]));
-  function vacio(el) {
+  function vacio(el, c) {
+    if (c && c.grupo) return !norm(el.textContent).includes(c.contiene);
     if (el.type === 'radio') return ![...document.getElementsByName(el.name)].some(r => r.checked);
     if (el.type === 'checkbox') return !el.checked;
     const lista = el.closest('.p-dropdown,.p-multiselect');
@@ -110,12 +117,36 @@
     await pausa(300);
     if (document.querySelector('.p-datepicker')) { boton.click(); await esperar(() => !document.querySelector('.p-datepicker'), 1000); }
   }
+  // Paso 4: cada requisito se agrega en una ventana propia, con su botón Guardar (no envía la oferta)
+  const ventana = () => document.querySelector('.p-dialog');
+  const botonDe = (raiz, texto) => [...raiz.querySelectorAll('button')].find(b => norm(b.textContent) === texto);
+  async function anadir(grupo, llenar) {
+    botonDe(grupo, 'anadir').click();
+    if (!await esperar(ventana, 2000)) return;
+    await pausa(300);
+    if (await llenar()) { await pausa(200); botonDe(ventana(), 'guardar').click(); await esperar(() => !ventana(), 2000); }
+    if (ventana()) { botonDe(ventana(), 'cancelar').click(); await esperar(() => !ventana(), 2000); }
+  }
+  const anadirMedia = grupo => anadir(grupo, async () => {
+    await elegir(document.getElementById('nivelEducacional'), es(/^educacion media completa$/));
+    const t = await esperar(() => document.getElementById('tiposEstudiosEducacionMedia'), 2000);
+    if (!t) return false;
+    await elegir(t, es(/cientifico humanista/));
+    return !vacio(t);
+  });
+  const anadirCurso = grupo => anadir(grupo, async () => {
+    const i = document.getElementById('capacitacion');
+    if (!i) return false;
+    escribir(i, aviso.curso);
+    return !vacio(i);
+  });
   async function completar(c, el) {
-    if (c.casilla || c.radio) el.click();
+    if (c.grupo) await c.anadir(el);
+    else if (c.casilla || c.radio) el.click();
     else if (c.fecha) await elegirFecha(el, c.fecha);
     else if (c.lista) await elegir(el, c.lista, c.espera);
     else escribir(el, c.valor);
-    return esperar(() => !vacio(el), 1000);
+    return esperar(() => !vacio(el, c), 1000);
   }
 
   // ── Panel ──
@@ -162,7 +193,7 @@
   const decir = t => { if ($('.m').textContent !== t) $('.m').textContent = t; };
 
   // ── Llenado automático ──
-  let pausado = false, terminado = false, ultimoCambio = 0, form = null, intentos = new Map(), avances = {};
+  let pausado = false, terminado = false, ultimoCambio = 0, form = null, previo = false, envioDesde = 0, enviado = false, intentos = new Map(), avances = {};
   ['input', 'change', 'click'].forEach(t => document.addEventListener(t, e => { if (e.isTrusted && !e.composedPath().includes(host)) ultimoCambio = Date.now(); }, true));
   const rotulo = b => norm(b.textContent);
 
@@ -198,18 +229,36 @@
     decir(ruta.startsWith('/empresa') ? 'Abra Publicar oferta. La oferta se llena sola.' : 'Inicie sesión en la BNE. Después sigo solo.');
   }
 
+  const ESPERA_ENVIO = 10000;
+  async function enviar(b) {
+    if (!envioDesde || ultimoCambio > envioDesde) envioDesde = Date.now();   // si la persona toca algo, la espera parte de nuevo
+    const falta = Math.ceil((envioDesde + ESPERA_ENVIO - Date.now()) / 1000);
+    if (falta > 0) { decir('La oferta está llena. Se envía a validación en ' + falta + ' s. Presione Pausar para revisarla antes.'); return; }
+    // El aviso se borra antes de enviar: así ni una recarga ni otra pestaña lo repiten
+    const guardado = await chrome.storage.local.get('creado');
+    if (pausado) return;
+    enviado = true;
+    if (guardado.creado !== creado) { decir('Este aviso ya se usó en otra pestaña. Si quiere enviarlo igual, presione Enviar a validación usted.'); return; }
+    await chrome.storage.local.remove(['aviso', 'creado']);
+    decir('Enviando a validación…');
+    b.click();
+    const salio = await esperar(() => !formulario(), 20000);
+    decir(salio ? 'La oferta se envió a validación. Confírmelo en sus ofertas de la BNE.' : 'La BNE no confirmó el envío. Revise lo que muestra la página antes de intentarlo de nuevo.');
+  }
+
   async function revisar() {
+    if (enviado) return;
     const f = formulario();
     if (!f) {
       await llegar();
       return;
     }
-    if (f !== form) { form = f; intentos = new Map(); avances = {}; estado.clear(); pintar(); }
+    if (f !== form) { form = f; previo = !vacio(document.getElementById('tituloOferta')); envioDesde = 0; intentos = new Map(); avances = {}; estado.clear(); pintar(); }
     const aqui = () => CAMPOS.map(c => ({ c, el: control(c) })).filter(x => x.el && visible(x.el));
     for (const { c, el } of aqui()) {
       if (pausado) return;
       const n = intentos.get(c) || 0;
-      if (!vacio(el)) { marcar(c, 'ok'); continue; }   // ya estaba, o la persona lo completó
+      if (!vacio(el, c)) { marcar(c, 'ok'); continue; }   // ya estaba, o la persona lo completó
       if (n >= 2 || ((c.casilla || estado.get(c) === 'ok') && n)) continue;   // la persona lo desmarcó o lo borró: se respeta
       intentos.set(c, n + 1);
       decir('Completando ' + c.nombre + '…');
@@ -218,12 +267,19 @@
       marcar(c, ok ? 'ok' : 'manual');
       await pausa(250);
     }
-    if (pausado || aqui().some(({ c, el }) => !c.casilla && vacio(el) && (intentos.get(c) || 0) < 2 && estado.get(c) !== 'ok')) return;
+    if (pausado || aqui().some(({ c, el }) => !c.casilla && vacio(el, c) && (intentos.get(c) || 0) < 2 && estado.get(c) !== 'ok')) return;
     const faltan = [...f.querySelectorAll('label')].filter(l => seVe(l) && l.textContent.includes('*') && l.htmlFor).filter(l => { const el = document.getElementById(l.htmlFor); return el && vacio(el); })
       .map(l => l.textContent.replace(/\*/g, '').trim());
     if (faltan.length) { decir('Complete usted: ' + faltan.join(', ') + '. Después sigo solo.'); return; }
     const b = f.querySelector('button[type=submit]');
-    if (!b || rotulo(b) !== 'siguiente') { decir('La oferta está llena. Revísela y presione Enviar a validación usted.'); return; }
+    if (!b || rotulo(b) !== 'siguiente') {
+      const sin = CAMPOS.filter(c => estado.get(c) !== 'ok').map(c => c.nombre);
+      if (sin.length) decir('Revise usted: ' + sin.join(', ') + '. Después presione Enviar a validación.');
+      // Si el formulario ya traía datos al abrirlo, puede ser otra oferta: no se envía sola
+      else if (!aviso.enviar || previo || !b || rotulo(b) !== 'enviar a validacion') decir('La oferta está llena. Revísela y presione Enviar a validación usted.');
+      else await enviar(b);
+      return;
+    }
     if (Date.now() - ultimoCambio < 2500) return;   // la persona está trabajando en el formulario
     const paso = aqui().map(x => x.c.nombre).join();
     avances[paso] = (avances[paso] || 0) + 1;
@@ -231,7 +287,7 @@
     decir('Paso completo. Avanzando…'); await pausa(700);
     if (!pausado && rotulo(b) === 'siguiente') b.click();
   }
-  $('.prim').onclick = () => { pausado = !pausado; $('.prim').textContent = pausado ? 'Seguir llenando' : 'Pausar'; decir(pausado ? 'En pausa. No se llena ni avanza nada.' : 'Sigo con lo que falta…'); if (!pausado) avances = {}; };
+  $('.prim').onclick = () => { pausado = !pausado; $('.prim').textContent = pausado ? 'Seguir llenando' : 'Pausar'; decir(pausado ? 'En pausa. No se llena ni avanza nada.' : 'Sigo con lo que falta…'); envioDesde = 0; if (!pausado) avances = {}; };
   $('#min').onclick = () => { const cerrado = $('.p').classList.toggle('min'); $('#min').textContent = cerrado ? 'Ver campos' : 'Ocultar campos'; $('#min').setAttribute('aria-expanded', !cerrado); };
   $('#fin').onclick = async () => { await chrome.storage.local.remove(['aviso', 'creado']); terminado = true; host.remove(); };
   pintar();

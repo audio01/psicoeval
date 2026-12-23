@@ -6599,8 +6599,8 @@ async function _vacGuardarForm(id) {
 
 // ── Publicar aviso en la BNE (Bolsa Nacional de Empleo) ──
 // El panel prepara el aviso y la extensión del navegador (carpeta bne-extension) completa con él el formulario
-// de la BNE. La oferta la revisa y la guarda la persona, con la cuenta de empresa abierta en ese navegador.
-var _BNE_URL = 'https://www.bne.cl/empresa/ofertas/nuevaOferta', _BNE_ZIP = 'bne-extension.zip', _BNE_EXT_VER = '1.5.0', LS_BNE = 'psicoeval_bne';
+// de la BNE. Al terminar la envía a validación, si esa opción quedó marcada en la ventana.
+var _BNE_URL = 'https://www.bne.cl/empresa/ofertas/nuevaOferta', _BNE_ZIP = 'bne-extension.zip', _BNE_EXT_VER = '1.6.0', LS_BNE = 'psicoeval_bne';
 // Primera comuna de cada región en COMUNAS_CL (que va de norte a sur)
 var _BNE_REGIONES = [['Arica', 'Arica y Parinacota'], ['Iquique', 'Tarapacá'], ['Antofagasta', 'Antofagasta'], ['Copiapó', 'Atacama'], ['La Serena', 'Coquimbo'],
   ['Valparaíso', 'Valparaíso'], ['Santiago', 'Metropolitana'], ['Rancagua', 'O\'Higgins'], ['Talca', 'Maule'], ['Chillán', 'Ñuble'], ['Concepción', 'Biobío'],
@@ -6622,11 +6622,21 @@ function _bneExt() {
   for (var i = 0; i < 3; i++) if (+a[i] !== +b[i]) return +a[i] > +b[i] ? 'ok' : 'vieja';
   return 'ok';
 }
+// Requisitos que van en todos los avisos: cuarto medio, y curso OS-10 en los cargos de seguridad (salvo que la instalación acepte SPD)
+var _BNE_MEDIO = 'Cuarto medio completo (científico humanista o técnico profesional)', _BNE_OS10 = 'Curso OS-10 vigente';
+function _bneExigeOs10(v) { return v.certificado === 'os10' || (!v.certificado && ['guardia', 'supervisor'].indexOf(_perfilBase(v.perfil)) !== -1); }
+// Al marcar o desmarcar un requisito, su línea se agrega o se quita de la descripción
+function _bneRequisito(texto, exigir) {
+  var ta = document.getElementById('bne-desc'), linea = '- ' + texto, ls = ta.value.split('\n'), i = ls.indexOf(linea), r = ls.indexOf('Requisitos:');
+  if (exigir && i === -1) { if (r === -1) ls.push('', 'Requisitos:', linea); else ls.splice(r + 1, 0, linea); }
+  if (!exigir && i !== -1) { ls.splice(i, 1); if (r !== -1 && !/^- /.test(ls[r + 1] || '')) ls.splice(r, 1); }
+  ta.value = ls.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
 function _bneDescripcion(v) {
   var turno = v.turno ? _rhTurnoTxt({ jornada: v.turno, jornada_otra: v.turno_otra }) : '', b = v.beneficios || [];
   return ['Buscamos ' + _vacCargoTxt(v) + (v.comuna ? ' para trabajar en ' + (_comunaExacta(v.comuna) || v.comuna) : '') + '.', v.detalle || '',
     [turno ? 'Turno: ' + turno : '', v.horario ? 'Horario: ' + v.horario : '', _vacSueldo(v.sueldo_liquido) ? 'Sueldo: ' + _vacSueldo(v.sueldo_liquido) : ''].filter(Boolean).join('\n'),
-    [_VAC_CERT[v.certificado] ? '- ' + _VAC_CERT[v.certificado] : '', v.residencia ? '- ' + v.residencia : ''].filter(Boolean).join('\n').replace(/^(?=.)/, 'Requisitos:\n'),
+    ['- ' + _BNE_MEDIO, _bneExigeOs10(v) ? '- ' + _BNE_OS10 : _VAC_CERT[v.certificado] ? '- ' + _VAC_CERT[v.certificado] : '', v.residencia ? '- ' + v.residencia : ''].filter(Boolean).join('\n').replace(/^(?=.)/, 'Requisitos:\n'),
     b.length ? 'Beneficios: ' + b.join(', ') : ''].filter(Boolean).join('\n\n');
 }
 function _bneAbrir(id) {
@@ -6657,11 +6667,14 @@ function _bneAbrir(id) {
     + campo('Comuna' + req, lista('bne-com', COMUNAS_CL.slice().sort(function(a, b){ return a.localeCompare(b, 'es'); }), comuna, 'Elegir')) + '</div>'
     + '<div class="rh-grid2">' + campo('Jornada' + req, lista('bne-jor', ['Completa', 'Parcial'], g.jornada || 'Completa'))
     + campo('Contrato' + req, lista('bne-con', ['Indefinido', 'Plazo fijo', 'Por obra o faena'], g.contrato, 'Elegir')) + '</div>'
+    + '<label class="bne-ck"><input type="checkbox" id="bne-medio" checked onchange="_bneRequisito(_BNE_MEDIO, this.checked)">Exigir cuarto medio completo</label>'
+    + '<label class="bne-ck"><input type="checkbox" id="bne-os10"' + (_bneExigeOs10(v) ? ' checked' : '') + ' onchange="_bneRequisito(_BNE_OS10, this.checked)">Exigir curso OS-10 vigente</label>'
     + (v.sueldo_liquido ? '<label class="bne-ck"><input type="checkbox" id="bne-sue"' + (g.mostrarSueldo === false ? '' : ' checked') + '>Mostrar el sueldo (' + e(_vacSueldo(v.sueldo_liquido)) + ')</label>' : '')
     + '<label class="bne-ck"><input type="checkbox" id="bne-conf"' + (g.confidencial ? ' checked' : '') + '>Ocultar el nombre de la empresa (sale como Confidencial)</label>'
+    + '<label class="bne-ck"><input type="checkbox" id="bne-env"' + (g.enviar === false ? '' : ' checked') + ' onchange="document.getElementById(\'bne-ir\').textContent = this.checked ? \'Llenar y enviar\' : \'Llenar en la BNE\'">Enviar a validación al terminar de llenar</label>'
     + '</div><div class="rh-pie"><button class="rs-btn" onclick="_bneCopiar()">Copiar texto</button><span style="margin-right:auto"></span>'
     + '<button class="rs-btn" onclick="document.getElementById(\'bne-overlay\').remove()">Cancelar</button>'
-    + '<button class="rs-btn prim" id="bne-ir"' + (ext ? '' : ' disabled title="Primero instale la extensión"') + ' onclick="_bneEnviar(\'' + e(id) + '\')">Abrir la BNE</button></div></div>';
+    + '<button class="rs-btn prim" id="bne-ir"' + (ext ? '' : ' disabled title="Primero instale la extensión"') + ' onclick="_bneEnviar(\'' + e(id) + '\')">' + (g.enviar === false ? 'Llenar en la BNE' : 'Llenar y enviar') + '</button></div></div>';
   document.body.appendChild(ov);
 }
 function _bneCopiar() {
@@ -6673,12 +6686,13 @@ function _bneEnviar(id) {
   var el = function(k){ return document.getElementById(k); }, val = function(k){ return (el(k).value || '').trim(); }, num = function(k){ return parseInt(val(k), 10); };
   var a = { puesto: val('bne-puesto'), descripcion: val('bne-desc'), perfil: _perfilBase(v.perfil), comuna: val('bne-com'), region: _bneRegionDe(val('bne-com')),
     vacantes: num('bne-vac'), nivel: val('bne-niv'), inicio: val('bne-ini'), duracion: val('bne-dur'), incorporacion: val('bne-inc'),
-    jornada: val('bne-jor'), contrato: val('bne-con'), certificado: v.certificado || '',
-    sueldo: v.sueldo_liquido || null, mostrarSueldo: !!(el('bne-sue') && el('bne-sue').checked), confidencial: el('bne-conf').checked };
+    jornada: val('bne-jor'), contrato: val('bne-con'), estudios: el('bne-medio').checked ? _BNE_MEDIO : '', curso: el('bne-os10').checked ? _BNE_OS10 : '',
+    certificado: el('bne-os10').checked ? 'os10' : v.certificado === 'os10' ? '' : v.certificado || '',
+    sueldo: v.sueldo_liquido || null, mostrarSueldo: !!(el('bne-sue') && el('bne-sue').checked), confidencial: el('bne-conf').checked, enviar: el('bne-env').checked };
   if (!a.puesto || !a.descripcion || !a.comuna || !a.inicio || !a.incorporacion || !(a.vacantes > 0) || !a.nivel || !a.contrato) { toast('Complete los campos con *', 'er'); return; }
   var nv = _vacNombreVisible({ instalacion: v.instalacion, cargo_nombre: a.puesto, detalle: a.descripcion });
   if (nv) { toast('El nombre de la instalación aparece en ' + nv + '. Quítelo de ahí.', 'er'); return; }
-  try { localStorage.setItem(LS_BNE, JSON.stringify(Object.assign(JSON.parse(localStorage.getItem(LS_BNE) || '{}') || {}, { duracion: a.duracion, jornada: a.jornada, contrato: a.contrato, confidencial: a.confidencial },
+  try { localStorage.setItem(LS_BNE, JSON.stringify(Object.assign(JSON.parse(localStorage.getItem(LS_BNE) || '{}') || {}, { duracion: a.duracion, jornada: a.jornada, contrato: a.contrato, confidencial: a.confidencial, enviar: a.enviar },
     el('bne-sue') ? { mostrarSueldo: a.mostrarSueldo } : {}))); } catch(err) {}
   // La extensión confirma que guardó el aviso y recién ahí se abre la BNE (sigue siendo el mismo clic)
   var btn = el('bne-ir'), espera; btn.disabled = true;
