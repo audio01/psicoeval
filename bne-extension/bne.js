@@ -125,17 +125,17 @@
     .h{display:flex;align-items:flex-start;gap:8px;padding:13px 14px 8px}.h div{flex:1;min-width:0}.h b{display:block;font-size:14px}.h span{color:#5b6780;font-size:12px}
     button{cursor:pointer;border-radius:8px;border:1px solid #d5dae6;background:#fff;color:#14213d;font-size:12px;font-weight:600;padding:5px 9px}
     button:focus-visible{outline:2px solid #2747d8;outline-offset:2px}
-    .prim{background:#2747d8;border-color:#2747d8;color:#fff;font-size:13.5px;padding:10px;margin:0 14px}.prim:disabled{opacity:.6}
+    .prim{align-self:flex-start;margin:0 14px 10px}.prim:disabled{opacity:.6}
     .m{padding:9px 14px;color:#3d4860;line-height:1.45}
     ul{list-style:none;margin:0;padding:0 14px;overflow:auto;border-top:1px solid #edf0f6}
     li{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #edf0f6}li div{flex:1;min-width:0}
     li b{display:block;font-size:12px}li span{display:block;color:#5b6780;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     i{font-style:normal;font-size:11px;font-weight:700}.ok{color:#15803d}.manual{color:#b45309}
-    .f{display:flex;gap:8px;padding:10px 14px}.min ul,.min .m,.min .prim,.min .f{display:none}
-  </style><section class="p" aria-label="Aviso de PsicoEval">
-    <div class="h"><div><b></b><span>Aviso preparado en PsicoEval</span></div><button id="min">Ocultar</button></div>
-    <button class="prim">Pausar</button>
+    .f{display:flex;gap:8px;padding:10px 14px}.min ul,.min .f{display:none}.min{padding-bottom:4px}
+  </style><section class="p min" aria-label="Aviso de PsicoEval">
+    <div class="h"><div><b></b><span>Aviso preparado en PsicoEval</span></div><button id="min" aria-expanded="false">Ver campos</button></div>
     <div class="m" role="status">Entre a la BNE con el perfil de su empresa. La oferta se llena sola.</div>
+    <button class="prim">Pausar</button>
     <ul></ul><div class="f"><button id="fin">Terminé con este aviso</button></div></section>`;
   const $ = s => sh.querySelector(s), estado = new Map();
   $('.h b').textContent = aviso.puesto + (aviso.comuna ? ' · ' + aviso.comuna : '');
@@ -199,7 +199,7 @@
     if (!pausado && rotulo(b) === 'siguiente') b.click();
   }
   $('.prim').onclick = () => { pausado = !pausado; $('.prim').textContent = pausado ? 'Seguir llenando' : 'Pausar'; decir(pausado ? 'En pausa. No se llena ni avanza nada.' : 'Sigo con lo que falta…'); if (!pausado) avances = {}; };
-  $('#min').onclick = () => { $('#min').textContent = $('.p').classList.toggle('min') ? 'Mostrar' : 'Ocultar'; };
+  $('#min').onclick = () => { const cerrado = $('.p').classList.toggle('min'); $('#min').textContent = cerrado ? 'Ver campos' : 'Ocultar campos'; $('#min').setAttribute('aria-expanded', !cerrado); };
   $('#fin').onclick = async () => { await chrome.storage.local.remove(['aviso', 'creado']); terminado = true; host.remove(); };
   pintar();
   document.documentElement.appendChild(host);
