@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "PsicoEval → BNE",
-  "version": "1.0.0",
-  "description": "Completa el formulario de Nueva oferta laboral de la BNE con los datos de una instalación de PsicoEval.",
+  "version": "1.5.0",
+  "description": "Llena la oferta de la BNE paso a paso con los datos de una instalación de PsicoEval.",
   "permissions": ["storage"],
   "content_scripts": [
     { "matches": ["https://audio01.github.io/psicoeval/*"], "js": ["psicoeval.js"], "run_at": "document_start" },
