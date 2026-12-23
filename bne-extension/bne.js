@@ -193,7 +193,7 @@
   const decir = t => { if ($('.m').textContent !== t) $('.m').textContent = t; };
 
   // ── Llenado automático ──
-  let pausado = false, terminado = false, ultimoCambio = 0, form = null, previo = false, envioDesde = 0, enviado = false, intentos = new Map(), avances = {};
+  let pausado = false, terminado = false, ultimoCambio = 0, form = null, previo = false, envioDesde = 0, enviado = false, enviando = 0, intentos = new Map(), avances = {};
   ['input', 'change', 'click'].forEach(t => document.addEventListener(t, e => { if (e.isTrusted && !e.composedPath().includes(host)) ultimoCambio = Date.now(); }, true));
   const rotulo = b => norm(b.textContent);
 
@@ -242,11 +242,61 @@
     await chrome.storage.local.remove(['aviso', 'creado']);
     decir('Enviando a validación…');
     b.click();
-    const salio = await esperar(() => !formulario(), 20000);
-    decir(salio ? 'La oferta se envió a validación. Confírmelo en sus ofertas de la BNE.' : 'La BNE no confirmó el envío. Revise lo que muestra la página antes de intentarlo de nuevo.');
+    enviando = Date.now();
+  }
+
+  // Ventanas que la BNE muestra después de "Enviar a validación": el análisis de la oferta, quién ayudó a prepararla y la confirmación
+  const ventanaFinal = () => [...document.querySelectorAll('.p-dialog,[role=dialog]')].filter(seVe).pop();
+  function marcarNadie(v) {
+    const texto = [...v.querySelectorAll('*')].filter(x => norm(x.textContent) === 'nadie').pop();
+    const RADIO = 'input[type=radio],[role=radio]';
+    let caja = texto; while (caja && caja !== v && !caja.matches(RADIO) && !caja.querySelector(RADIO)) caja = caja.parentElement;
+    if (!caja || caja === v) return null;
+    const radios = caja.matches(RADIO) ? [caja] : [...caja.querySelectorAll(RADIO)];
+    if (radios.length !== 1) return null;   // no se distingue cuál es la opción
+    const marcado = () => radios[0].checked === true || radios[0].getAttribute('aria-checked') === 'true';
+    if (!marcado()) radios[0].click();
+    return marcado;
+  }
+  async function terminarEnvio() {
+    const v = ventanaFinal(), t = v ? norm(v.innerText) : '';
+    const parar = m => { enviando = 0; decir(m); };
+    if (t.includes('oferta enviada')) {
+      const codigo = (t.match(/\b\d{4}-\d+\b/) || [''])[0];
+      enviado = true; enviando = 0;
+      await chrome.storage.local.remove(['aviso', 'creado']);
+      decir('Oferta enviada a validación' + (codigo ? ', código ' + codigo : '') + '. Cuando la BNE la apruebe, se publicará.');
+      return;
+    }
+    if (!enviando) return;
+    if (/no fue posible enviar|no hemos podido continuar/.test(norm(document.body.innerText))) { parar('La BNE no pudo enviar la oferta. Revise lo que muestra la página.'); return; }
+    if (Date.now() - enviando > 60000) { parar('La BNE no confirmó el envío. Revise lo que muestra la página antes de intentarlo de nuevo.'); return; }
+    const listo = b => b && !b.disabled && seVe(b);
+    if (t.includes('quien te ayudo')) {
+      const b = botonDe(v, 'enviar a validacion'); if (!listo(b)) return;
+      const marcado = marcarNadie(v);
+      if (!marcado || !await esperar(marcado, 1500)) { parar('Elija quién le ayudó con la oferta y presione Enviar a validación.'); return; }
+      await pausa(500); if (pausado) return;
+      decir('Último paso: enviando a validación…');
+      enviando = Date.now(); b.click();
+      await esperar(() => { const w = ventanaFinal(); return !w || !norm(w.innerText).includes('quien te ayudo'); }, 20000);
+      if (ventanaFinal() === v && norm(v.innerText).includes('quien te ayudo')) parar('La BNE no confirmó el envío. Revise lo que muestra la página antes de intentarlo de nuevo.');
+      return;
+    }
+    if (t.includes('validacion de la oferta')) {
+      const b = botonDe(v, 'continuar') || botonDe(v, 'enviar a validacion');
+      if (!listo(b) && !listo(botonDe(v, 'ir a corregir'))) return;   // todavía está analizando
+      const bien = (/cumple normativa/.test(t) && !/no cumple|texto detectado/.test(t)) || /analisis inteligente no esta disponible/.test(t);
+      if (!bien || !listo(b)) { parar('La BNE encontró algo que revisar en la oferta. Corríjalo y presione Enviar a validación usted.'); return; }
+      decir('La oferta cumple la normativa. Continuando…');
+      await pausa(500); if (pausado) return;
+      b.click();
+      await esperar(() => { const w = ventanaFinal(); return !w || !norm(w.innerText).includes('validacion de la oferta'); }, 5000);
+    }
   }
 
   async function revisar() {
+    await terminarEnvio();
     if (enviado) return;
     const f = formulario();
     if (!f) {

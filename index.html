@@ -2165,7 +2165,7 @@ body.adm .pdf-ic{display:inline-flex;color:var(--ink4)}
 .vac-acc .rs-btn .ico{width:14px;height:14px}
 .vac-acc .rs-btn[disabled]{opacity:.4;cursor:not-allowed}
 .vac-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.vac-tools .bd-btn{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.vac-tools .bd-btn{display:inline-flex;align-items:center;gap:6px;cursor:pointer;text-decoration:none}
 .vac-tools .bd-btn .ico{width:15px;height:15px}
 .vac-cargo{font-style:normal;font-size:11.5px;font-weight:700;color:var(--accent);background:var(--accent-l);border-radius:100px;padding:2px 8px;margin-left:6px;vertical-align:2px}
 .vac-txt small a{color:var(--accent);font-weight:600}
@@ -3020,6 +3020,7 @@ body.adm .rh-box .vac-benef label,.vac-benef label{display:inline-flex;white-spa
           <div class="vac-tools" id="vac-tools">
             <button class="bd-btn" onclick="_vacExcelBajar()" title="Descargar todas las instalaciones en Excel"><svg class="ico"><use href="#i-down"/></svg>Descargar Excel</button>
             <label class="bd-btn" title="Subir la planilla modificada: antes de guardar se muestran los cambios"><svg class="ico"><use href="#i-sheet"/></svg>Subir Excel<input type="file" accept=".xlsx,.xls,.csv" onchange="_vacExcelSubir(this)" hidden></label>
+            <a class="bd-btn" href="https://www.bne.cl/empresa/misOfertas" target="_blank" rel="noopener noreferrer" title="Abrir Mis ofertas en la Bolsa Nacional de Empleo: estado y candidatos de cada aviso">Ver ofertas en la BNE</a>
             <button class="adm-prim" id="vac-nueva" onclick="_vacEditar()">+ Nueva instalación</button>
           </div>
         </div>
@@ -6600,7 +6601,7 @@ async function _vacGuardarForm(id) {
 // ── Publicar aviso en la BNE (Bolsa Nacional de Empleo) ──
 // El panel prepara el aviso y la extensión del navegador (carpeta bne-extension) completa con él el formulario
 // de la BNE. Al terminar la envía a validación, si esa opción quedó marcada en la ventana.
-var _BNE_URL = 'https://www.bne.cl/empresa/ofertas/nuevaOferta', _BNE_ZIP = 'bne-extension.zip', _BNE_EXT_VER = '1.6.0', LS_BNE = 'psicoeval_bne';
+var _BNE_URL = 'https://www.bne.cl/empresa/ofertas/nuevaOferta', _BNE_ZIP = 'bne-extension.zip', _BNE_EXT_VER = '1.7.0', LS_BNE = 'psicoeval_bne';
 // Primera comuna de cada región en COMUNAS_CL (que va de norte a sur)
 var _BNE_REGIONES = [['Arica', 'Arica y Parinacota'], ['Iquique', 'Tarapacá'], ['Antofagasta', 'Antofagasta'], ['Copiapó', 'Atacama'], ['La Serena', 'Coquimbo'],
   ['Valparaíso', 'Valparaíso'], ['Santiago', 'Metropolitana'], ['Rancagua', 'O\'Higgins'], ['Talca', 'Maule'], ['Chillán', 'Ñuble'], ['Concepción', 'Biobío'],
