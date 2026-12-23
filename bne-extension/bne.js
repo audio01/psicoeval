@@ -1,5 +1,6 @@
 // En la BNE: muestra un panel con el aviso preparado en PsicoEval y completa el formulario
-// "Nueva oferta laboral". Busca cada campo por su etiqueta. Nunca guarda ni envía: eso lo hace la persona.
+// "Nueva oferta laboral" solo, paso a paso: llena lo que ve, avanza con Siguiente y se detiene donde falta
+// una respuesta de la persona. Busca cada campo por su etiqueta. Nunca guarda ni envía la oferta.
 (async function () {
   const VIGENCIA = 12 * 3600 * 1000;
   const { aviso, creado } = await chrome.storage.local.get(['aviso', 'creado']);
@@ -132,11 +133,13 @@
   // Las listas pueden cargarse después (la comuna depende de la región)
   async function esperar(f, ms) { for (let t = 0; ; t += 200) { const r = f(); if (r || t >= ms) return r; await pausa(200); } }
 
+  function buscarMarca(c) {
+    return buscarOpcion(c) || (c.casilla && [...document.querySelectorAll('input[type=checkbox]')].find(x => usable(x) && etiquetas(x).some(t => coincide(c, t)))) || null;
+  }
   const tomados = new Set(), usado = {};
   async function completar(c) {
     if (c.siNo || c.casilla) {
-      let r = buscarOpcion(c);
-      if (!r && c.casilla) r = [...document.querySelectorAll('input[type=checkbox]')].find(x => usable(x) && etiquetas(x).some(t => coincide(c, t)));
+      const r = buscarMarca(c);
       if (r) { if (!r.checked) r.click(); return r.checked ? 'ok' : 'manual'; }
     }
     const el = await esperar(() => buscar(c, tomados), c.id === 'comuna' ? 3000 : 0);
@@ -183,16 +186,16 @@
     ul{list-style:none;margin:0;padding:0 14px;overflow:auto;border-top:1px solid #edf0f6}
     li{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #edf0f6}li div{flex:1;min-width:0}
     li b{display:block;font-size:12px}li span{display:block;color:#5b6780;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-    i{font-style:normal;font-size:11px;font-weight:700}.ok{color:#15803d}.manual,.corto{color:#b45309}.no{color:#5b6780}
+    i{font-style:normal;font-size:11px;font-weight:700}.ok,.antes{color:#15803d}.manual,.corto{color:#b45309}.no{color:#5b6780}
     .f{display:flex;gap:8px;padding:10px 14px}.min ul,.min .m,.min .prim,.min .f{display:none}
   </style><section class="p" aria-label="Aviso de PsicoEval">
     <div class="h"><div><b></b><span>Aviso preparado en PsicoEval</span></div><button id="min">Ocultar</button></div>
-    <button class="prim">Completar formulario</button>
-    <div class="m" role="status">Inicie sesión como empresa, abra <b>Nueva oferta laboral</b> y presione Completar formulario.</div>
+    <button class="prim">Pausar</button>
+    <div class="m" role="status">Inicie sesión como empresa y abra <b>Nueva oferta laboral</b>. El formulario se llena solo.</div>
     <ul></ul><div class="f"><button id="est" title="Copia los nombres de los campos de esta página, sin lo que está escrito, para ajustar la extensión">Copiar estructura</button><button id="fin">Terminé con este aviso</button></div></section>`;
   const $ = s => sh.querySelector(s), estado = {};
   $('.h b').textContent = aviso.puesto + (aviso.comuna ? ' · ' + aviso.comuna : '');
-  const TXT = { ok: 'Listo', manual: 'Elíjalo usted', corto: 'Recortado', no: 'No está aquí' };
+  const TXT = { ok: 'Listo', antes: 'Listo', manual: 'Elíjalo usted', corto: 'Recortado', no: 'No está aquí' };
   function pintar() {
     $('ul').replaceChildren(...CAMPOS.map(c => {
       const li = document.createElement('li'), d = document.createElement('div'), b = document.createElement('b'), s = document.createElement('span'), i = document.createElement('i'), k = document.createElement('button');
@@ -208,25 +211,95 @@
     try { await navigator.clipboard.writeText(t); btn.textContent = 'Copiado'; } catch (e) { btn.textContent = 'No se pudo'; }
     setTimeout(() => { btn.textContent = antes; }, 1500);
   }
-  $('.prim').onclick = async () => {
-    const btn = $('.prim'); btn.disabled = true; btn.textContent = 'Completando…';
-    // Lo ya completado no se vuelve a escribir: la persona pudo corregirlo
-    for (const c of CAMPOS) if (estado[c.id] !== 'ok' && estado[c.id] !== 'corto') {
-      try { estado[c.id] = await completar(c); } catch (e) { estado[c.id] = 'manual'; }
-      pintar();
-    }
-    CAMPOS.forEach(c => { if (estado[c.id] === 'manual') tomados.delete(usado[c.id]); });
-    const n = CAMPOS.filter(c => estado[c.id] === 'ok' || estado[c.id] === 'corto').length;
-    $('.m').textContent = n ? n + ' de ' + CAMPOS.length + ' campos completados. Revise todo, complete lo que falte y guarde la oferta usted en la BNE.'
-      : 'No encontré el formulario en esta página. Abra Nueva oferta laboral e intente de nuevo.';
-    btn.disabled = false; btn.textContent = 'Completar lo que falta';
+
+  // ── Llenado automático ──
+  const LISTO = ['ok', 'corto'], MEMORIA = 'psicoeval-bne-' + creado;
+  // Lo hecho en esta pestaña, por si la BNE carga una página nueva en cada paso
+  let memoria = {}; try { memoria = JSON.parse(sessionStorage.getItem(MEMORIA)) || {}; } catch (e) {}
+  const previos = memoria.estado || {}, intentos = {}, avanzados = new Set();
+  const recordar = () => { memoria.estado = Object.assign({}, previos, estado); try { sessionStorage.setItem(MEMORIA, JSON.stringify(memoria)); } catch (e) {} };
+  // Campos que solo tiene el formulario de una oferta: evitan llenar buscadores u otras páginas de la BNE
+  const PROPIOS = ['puesto', 'inicio', 'duracion', 'maximo', 'incorporacion', 'contrato', 'mostrarSueldo', 'vacantes'];
+  let pausado = false, ultimoTecleo = 0, fallidos = 0;
+  ['input', 'change'].forEach(t => document.addEventListener(t, e => { if (e.isTrusted) ultimoTecleo = Date.now(); }, true));
+
+  const localizar = c => ((c.siNo || c.casilla) && buscarMarca(c)) || (usado[c.id] && usado[c.id].isConnected && usable(usado[c.id]) ? usado[c.id] : buscar(c, tomados));
+  const vacio = el => {
+    if (marcable(el)) return !el.checked;
+    if (el.tagName === 'SELECT') { const o = el.selectedOptions[0]; return !o || !o.value || /^(seleccion|elija|elegir|-+$)/.test(norm(o.textContent)); }
+    return !norm(el.isContentEditable || !('value' in el) ? el.textContent : el.value);
   };
+  function obligatoriosVacios() {
+    const faltan = [], vistos = new Set();
+    document.querySelectorAll(CONTROL).forEach(el => {
+      if (!usable(el) || el.readOnly) return;
+      const et = etiquetas(el), req = el.required || el.getAttribute('aria-required') === 'true' || (!marcable(el) && et.slice(0, 2).some(t => t.includes('*')));
+      if (!req) return;
+      if (el.type === 'radio') {
+        if (vistos.has(el.name)) return; vistos.add(el.name);
+        if ([...document.querySelectorAll('input[type=radio]')].some(x => x.name === el.name && x.checked)) return;
+      } else if (!vacio(el)) return;
+      faltan.push({ el, nombre: (et[0] || 'un campo').replace(/[(*):]+/g, ' ').trim() });
+    });
+    return faltan;
+  }
+  const rotulo = b => norm(b.textContent || b.value || b.getAttribute('aria-label')).replace(/[^a-z ]/g, '').trim();
+  const botones = raiz => [...raiz.querySelectorAll('button,a,input[type=button],input[type=submit],[role=button]')].filter(b => b.getClientRects().length && !b.disabled && b.getAttribute('aria-disabled') !== 'true');
+  // Solo Siguiente o Continuar, nunca Guardar, Publicar ni Enviar, y nunca la paginación de una lista
+  const siguiente = () => botones(document).find(b => /^(siguiente|continuar)( paso)?$/.test(rotulo(b)) && !b.closest('[class*=paginat],[class*=paginac],nav'));
+  const decir = t => { if ($('.m').textContent !== t) $('.m').textContent = t; };
+  function resaltar(el) { el.scrollIntoView({ block: 'center' }); const a = el.style.outline; el.style.outline = '3px solid #2747d8'; setTimeout(() => { el.style.outline = a; }, 700); }
+
+  async function revisar() {
+    const hay = CAMPOS.map(c => ({ c, el: localizar(c) })).filter(x => x.el);
+    if (!((hay.length > 1 || memoria.iniciado) && hay.some(x => PROPIOS.includes(x.c.id)))) {
+      // Fuera del formulario: abre "Nueva oferta laboral" una sola vez; después decide la persona
+      const ir = !memoria.abierto && botones(document).find(b => /^(crear |publicar )?nueva oferta( laboral)?$/.test(rotulo(b)));
+      if (ir) { memoria.abierto = true; recordar(); decir('Abriendo Nueva oferta laboral…'); ir.click(); return; }
+      decir(memoria.iniciado ? 'Este paso lo completa usted. Al avanzar, sigo con lo que falte.'
+        : 'Inicie sesión como empresa y abra Nueva oferta laboral. El formulario se llena solo.');
+      return;
+    }
+    memoria.iniciado = memoria.abierto = true;
+    for (const { c } of hay) {
+      if (pausado) return;
+      const el = localizar(c); if (!el) continue;
+      if (LISTO.includes(estado[c.id])) continue;
+      const lleno = !vacio(el) && !(c.siNo || c.casilla);
+      // Ya estaba de antes (o la persona lo completó): se respeta
+      if (lleno && (LISTO.includes(previos[c.id]) || intentos[c.id])) { estado[c.id] = 'ok'; tomados.add(el); usado[c.id] = el; pintar(); continue; }
+      if ((intentos[c.id] || 0) >= 2) continue;
+      intentos[c.id] = (intentos[c.id] || 0) + 1;
+      decir('Completando ' + c.nombre + '…'); resaltar(el);
+      try { estado[c.id] = await completar(c); } catch (e) { estado[c.id] = 'manual'; }
+      if (estado[c.id] === 'manual') tomados.delete(usado[c.id]);
+      pintar(); recordar(); await pausa(250);
+    }
+    if (pausado || hay.some(({ c }) => !LISTO.includes(estado[c.id]) && (intentos[c.id] || 0) < 2)) return;
+    const faltan = obligatoriosVacios();
+    hay.forEach(({ c }) => { const el = !LISTO.includes(estado[c.id]) && localizar(c); if (el && vacio(el) && !faltan.some(f => f.el === el)) faltan.push({ el, nombre: c.nombre }); });
+    if (faltan.length) { decir('Complete usted: ' + faltan.map(f => f.nombre).slice(0, 4).join(', ') + (faltan.length > 4 ? ' y ' + (faltan.length - 4) + ' más' : '') + '. Después sigo solo.'); return; }
+    const b = siguiente();
+    if (!b) { decir('Este paso está completo. Revise todo y guarde la oferta usted en la BNE.'); return; }
+    if (Date.now() - ultimoTecleo < 2500) return;   // la persona está escribiendo
+    const paso = location.pathname + '|' + hay.map(x => x.c.id).join();
+    if (avanzados.has(paso)) { if (++fallidos > 2) decir('La BNE no avanzó. Revise los avisos del formulario y presione Siguiente usted.'); return; }
+    avanzados.add(paso); fallidos = 0; decir('Paso completo. Avanzando…'); recordar(); await pausa(600);
+    if (!pausado) b.click();
+  }
+  $('.prim').onclick = () => { pausado = !pausado; $('.prim').textContent = pausado ? 'Seguir llenando' : 'Pausar'; decir(pausado ? 'En pausa. No se llena ni avanza nada.' : 'Sigo con lo que falta…'); if (!pausado) avanzados.clear(); };
   $('#min').onclick = () => { $('#min').textContent = $('.p').classList.toggle('min') ? 'Mostrar' : 'Ocultar'; };
-  $('#fin').onclick = async () => { await chrome.storage.local.remove(['aviso', 'creado']); host.remove(); };
+  $('#fin').onclick = async () => { await chrome.storage.local.remove(['aviso', 'creado']); terminado = true; host.remove(); };
   // Solo nombres de campos y opciones de las listas: nunca lo escrito en ellos
   $('#est').onclick = e => copiar(JSON.stringify({ pagina: location.pathname, campos: [...document.querySelectorAll(CONTROL)].map(el => ({
     tipo: el.tagName.toLowerCase() + (el.type ? ':' + el.type : ''), id: el.id, nombre: el.name || '', visible: visible(el), etiquetas: etiquetas(el),
     opciones: el.tagName === 'SELECT' ? [...el.options].slice(0, 25).map(o => o.textContent.trim()) : undefined })) }, null, 1), e.currentTarget);
+  let terminado = false;
+  CAMPOS.forEach(c => { if (LISTO.includes(previos[c.id])) estado[c.id] = 'antes'; });
   pintar();
   document.documentElement.appendChild(host);
+  while (!terminado) {
+    if (!pausado && !document.hidden) { try { await revisar(); } catch (e) { decir('No pude seguir en esta página. Use los botones Copiar.'); } }
+    await pausa(1000);
+  }
 })();
