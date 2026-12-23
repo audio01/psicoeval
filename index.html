@@ -6600,12 +6600,15 @@ async function _vacGuardarForm(id) {
 // ── Publicar aviso en la BNE (Bolsa Nacional de Empleo) ──
 // El panel prepara el aviso y la extensión del navegador (carpeta bne-extension) completa con él el formulario
 // de la BNE. La oferta la revisa y la guarda la persona, con la cuenta de empresa abierta en ese navegador.
-var _BNE_URL = 'https://www.bne.cl', _BNE_ZIP = 'bne-extension.zip', _BNE_EXT_VER = '1.1.0', LS_BNE = 'psicoeval_bne';
+var _BNE_URL = 'https://www.bne.cl/empresa/ofertas/nuevaOferta', _BNE_ZIP = 'bne-extension.zip', _BNE_EXT_VER = '1.2.0', LS_BNE = 'psicoeval_bne';
 // Primera comuna de cada región en COMUNAS_CL (que va de norte a sur)
 var _BNE_REGIONES = [['Arica', 'Arica y Parinacota'], ['Iquique', 'Tarapacá'], ['Antofagasta', 'Antofagasta'], ['Copiapó', 'Atacama'], ['La Serena', 'Coquimbo'],
   ['Valparaíso', 'Valparaíso'], ['Santiago', 'Metropolitana'], ['Rancagua', 'O\'Higgins'], ['Talca', 'Maule'], ['Chillán', 'Ñuble'], ['Concepción', 'Biobío'],
   ['Temuco', 'Araucanía'], ['Valdivia', 'Los Ríos'], ['Puerto Montt', 'Los Lagos'], ['Coyhaique', 'Aysén'], ['Punta Arenas', 'Magallanes']];
 var _BNE_DURACION = ['1 día', '3 días', '5 días', '1 semana'].concat([2, 3, 4, 5, 6, 7, 8, 9].map(function(n){ return n + ' semanas'; }));
+// Niveles de cargo de la BNE y el que se propone para cada perfil (se puede cambiar en la ventana)
+var _BNE_NIVELES = ['Administrativo', 'Analista', 'Asistente', 'Auxiliar', 'Director', 'Directivos o gerentes', 'Ejecutivo', 'Especialista', 'Jefatura', 'Operario', 'Otro', 'Profesional', 'Reemplazo', 'Subgerente', 'Supervisor', 'Técnico'];
+var _BNE_NIVEL = { guardia:'Operario', auxiliar_aseo:'Auxiliar', conductor:'Operario', supervisor:'Supervisor', jefatura:'Jefatura', administrativo:'Administrativo', prevencionista:'Profesional' };
 function _bneRegionDe(comuna) {
   var i = COMUNAS_CL.indexOf(comuna), reg = ''; if (i < 0) return '';
   _BNE_REGIONES.forEach(function(r){ if (COMUNAS_CL.indexOf(r[0]) <= i) reg = r[1]; });
@@ -6644,16 +6647,16 @@ function _bneAbrir(id) {
       + (ext ? '<li>En Chrome, abra <b>chrome://extensions</b> y presione recargar en PsicoEval → BNE.</li>'
              : '<li>En Chrome, abra <b>chrome://extensions</b> y active <b>Modo de desarrollador</b>.</li><li>Presione <b>Cargar descomprimida</b> y elija esa carpeta.</li>')
       + '<li>Recargue esta página.</li></ol></div>')
-    + campo('Puesto' + req, '<input id="bne-puesto" class="rh-in" maxlength="120" value="' + e(_vacCargoTxt(v)) + '">')
-    + campo('Descripción' + req + ' <span style="text-transform:none;font-weight:500">(la BNE pide mencionar algunas tareas del cargo)</span>', '<textarea id="bne-desc" class="rh-in" rows="10" maxlength="4000">' + e(_bneDescripcion(v)) + '</textarea>')
+    + campo('Puesto' + req, '<input id="bne-puesto" class="rh-in" maxlength="100" value="' + e(_vacCargoTxt(v)) + '">')
+    + campo('Descripción' + req + ' <span style="text-transform:none;font-weight:500">(la BNE pide mencionar algunas tareas del cargo)</span>', '<textarea id="bne-desc" class="rh-in" rows="10" maxlength="2000">' + e(_bneDescripcion(v)) + '</textarea>')
     + '<div class="rh-grid2">' + campo('Vacantes' + req, '<input id="bne-vac" class="rh-in" type="number" min="1" max="500" value="' + (libres || v.cupos || 1) + '">')
-    + campo('Máximo de postulantes' + req, '<input id="bne-max" class="rh-in" type="number" min="1" max="9999" value="' + (parseInt(g.maximo, 10) || 50) + '">') + '</div>'
+    + campo('Nivel del cargo' + req, lista('bne-niv', _BNE_NIVELES, _BNE_NIVEL[_perfilBase(v.perfil)], 'Elegir')) + '</div>'
     + '<div class="rh-grid2">' + campo('Inicio de la publicación' + req, '<input id="bne-ini" class="rh-in" type="date" min="' + _bneFecha(0) + '" value="' + _bneFecha(0) + '">')
     + campo('Duración', lista('bne-dur', _BNE_DURACION, g.duracion || '4 semanas')) + '</div>'
     + '<div class="rh-grid2">' + campo('Incorporación prevista' + req, '<input id="bne-inc" class="rh-in" type="date" min="' + _bneFecha(0) + '" value="' + _bneFecha(14) + '">')
     + campo('Comuna' + req, lista('bne-com', COMUNAS_CL.slice().sort(function(a, b){ return a.localeCompare(b, 'es'); }), comuna, 'Elegir')) + '</div>'
-    + '<div class="rh-grid2">' + campo('Jornada', lista('bne-jor', ['Completa', 'Parcial'], g.jornada, 'La elijo yo en la BNE'))
-    + campo('Contrato', lista('bne-con', ['Indefinido', 'Plazo fijo', 'Por obra o faena'], g.contrato, 'Lo elijo yo en la BNE')) + '</div>'
+    + '<div class="rh-grid2">' + campo('Jornada' + req, lista('bne-jor', ['Completa', 'Parcial'], g.jornada || 'Completa'))
+    + campo('Contrato' + req, lista('bne-con', ['Indefinido', 'Plazo fijo', 'Por obra o faena'], g.contrato, 'Elegir')) + '</div>'
     + (v.sueldo_liquido ? '<label class="bne-ck"><input type="checkbox" id="bne-sue"' + (g.mostrarSueldo === false ? '' : ' checked') + '>Mostrar el sueldo (' + e(_vacSueldo(v.sueldo_liquido)) + ')</label>' : '')
     + '<label class="bne-ck"><input type="checkbox" id="bne-conf"' + (g.confidencial ? ' checked' : '') + '>Ocultar el nombre de la empresa (sale como Confidencial)</label>'
     + '</div><div class="rh-pie"><button class="rs-btn" onclick="_bneCopiar()">Copiar texto</button><span style="margin-right:auto"></span>'
@@ -6669,13 +6672,13 @@ function _bneEnviar(id) {
   var v = (_vacLista || []).find(function(x){ return x.id === id; }); if (!v) return;
   var el = function(k){ return document.getElementById(k); }, val = function(k){ return (el(k).value || '').trim(); }, num = function(k){ return parseInt(val(k), 10); };
   var a = { puesto: val('bne-puesto'), descripcion: val('bne-desc'), perfil: _perfilBase(v.perfil), comuna: val('bne-com'), region: _bneRegionDe(val('bne-com')),
-    vacantes: num('bne-vac'), maximo: num('bne-max'), inicio: val('bne-ini'), duracion: val('bne-dur'), incorporacion: val('bne-inc'),
-    jornada: val('bne-jor'), contrato: val('bne-con'), turno: v.turno ? _rhTurnoTxt({ jornada: v.turno, jornada_otra: v.turno_otra }) : '',
+    vacantes: num('bne-vac'), nivel: val('bne-niv'), inicio: val('bne-ini'), duracion: val('bne-dur'), incorporacion: val('bne-inc'),
+    jornada: val('bne-jor'), contrato: val('bne-con'), certificado: v.certificado || '',
     sueldo: v.sueldo_liquido || null, mostrarSueldo: !!(el('bne-sue') && el('bne-sue').checked), confidencial: el('bne-conf').checked };
-  if (!a.puesto || !a.descripcion || !a.comuna || !a.inicio || !a.incorporacion || !(a.vacantes > 0) || !(a.maximo > 0)) { toast('Complete los campos con *', 'er'); return; }
+  if (!a.puesto || !a.descripcion || !a.comuna || !a.inicio || !a.incorporacion || !(a.vacantes > 0) || !a.nivel || !a.contrato) { toast('Complete los campos con *', 'er'); return; }
   var nv = _vacNombreVisible({ instalacion: v.instalacion, cargo_nombre: a.puesto, detalle: a.descripcion });
   if (nv) { toast('El nombre de la instalación aparece en ' + nv + '. Quítelo de ahí.', 'er'); return; }
-  try { localStorage.setItem(LS_BNE, JSON.stringify(Object.assign(JSON.parse(localStorage.getItem(LS_BNE) || '{}') || {}, { maximo: a.maximo, duracion: a.duracion, jornada: a.jornada, contrato: a.contrato, confidencial: a.confidencial },
+  try { localStorage.setItem(LS_BNE, JSON.stringify(Object.assign(JSON.parse(localStorage.getItem(LS_BNE) || '{}') || {}, { duracion: a.duracion, jornada: a.jornada, contrato: a.contrato, confidencial: a.confidencial },
     el('bne-sue') ? { mostrarSueldo: a.mostrarSueldo } : {}))); } catch(err) {}
   // La extensión confirma que guardó el aviso y recién ahí se abre la BNE (sigue siendo el mismo clic)
   var btn = el('bne-ir'), espera; btn.disabled = true;
@@ -6685,7 +6688,7 @@ function _bneEnviar(id) {
     var w = window.open(_BNE_URL, '_blank');
     if (!w) { toast('El navegador bloqueó la ventana. Abra www.bne.cl: el aviso ya está listo ahí.', 'er'); return; }
     w.opener = null; el('bne-overlay').remove();
-    toast('Aviso listo. En la BNE, inicie sesión y abra Nueva oferta laboral: se llena solo.', 'ok');
+    toast('Aviso listo. En la BNE la oferta se llena sola. Si se lo pide, inicie sesión con el perfil de su empresa.', 'ok');
   };
   var oir = function(m) { if (m.source === window && m.data && m.data.de === 'psicoeval-bne' && m.data.tipo === 'aviso-guardado') fin(m.data.ok); };
   window.addEventListener('message', oir);
