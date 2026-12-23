@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "PsicoEval → BNE",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "Llena la oferta de la BNE paso a paso con los datos de una instalación de PsicoEval.",
   "permissions": ["storage"],
   "content_scripts": [

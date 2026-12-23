@@ -162,13 +162,35 @@
   ['input', 'change', 'click'].forEach(t => document.addEventListener(t, e => { if (e.isTrusted && !e.composedPath().includes(host)) ultimoCambio = Date.now(); }, true));
   const rotulo = b => norm(b.textContent);
 
+  // Camino hasta la oferta: perfil de empresa, inicio y "Publicar oferta". Cada paso se intenta una sola vez por aviso
+  function unaVez(paso) {
+    const clave = 'psicoeval-bne-' + creado + '-' + paso;
+    if (sessionStorage.getItem(clave)) return false;
+    sessionStorage.setItem(clave, '1'); return true;
+  }
+  async function llegar() {
+    const ruta = location.pathname;
+    if (ruta === '/seleccionar-modulo') {
+      const empresas = () => [...document.querySelectorAll('main button[aria-label^="Ingresar a "]')].filter(seVe);
+      const cerrada = [...document.querySelectorAll('main button[aria-expanded=false]')].find(b => rotulo(b).startsWith('empresa'));
+      if (!empresas().length && cerrada && unaVez('abrir')) { cerrada.click(); await esperar(() => empresas().length, 2000); }
+      if (empresas().length === 1 && unaVez('perfil')) { decir('Entrando con el perfil de su empresa…'); empresas()[0].click(); return; }
+      decir('Elija con qué empresa ingresar. Después sigo solo.'); return;
+    }
+    if (ruta.startsWith('/postulante')) {
+      const menu = document.querySelector('button[aria-label="Abrir menú"]'), cambiar = () => [...document.querySelectorAll('a,button,li,span')].find(x => seVe(x) && rotulo(x) === 'cambiar perfil');
+      if (menu && unaVez('cambiar')) { decir('Cambiando al perfil de su empresa…'); menu.click(); const c = await esperar(cambiar, 2000); if (c) c.click(); return; }
+      decir('Está en el perfil de trabajador. En el menú, elija Cambiar perfil. Después sigo solo.'); return;
+    }
+    const ir = ruta === '/empresa/home' && document.querySelector('a[href="' + RUTA + '"]');
+    if (ir && unaVez('oferta')) { decir('Abriendo una oferta nueva…'); ir.click(); return; }
+    decir(ruta.startsWith('/empresa') ? 'Abra Publicar oferta. La oferta se llena sola.' : 'Inicie sesión en la BNE. Después sigo solo.');
+  }
+
   async function revisar() {
     const f = formulario();
     if (!f) {
-      // Desde el inicio de la empresa abre "Publicar oferta" una sola vez por aviso
-      const ir = location.pathname === '/empresa/home' && document.querySelector('a[href="' + RUTA + '"]'), clave = 'psicoeval-bne-' + creado;
-      if (ir && !sessionStorage.getItem(clave)) { sessionStorage.setItem(clave, '1'); decir('Abriendo una oferta nueva…'); ir.click(); return; }
-      decir('Entre a la BNE con el perfil de su empresa y abra Publicar oferta. La oferta se llena sola.');
+      await llegar();
       return;
     }
     if (f !== form) { form = f; intentos = new Map(); avances = {}; estado.clear(); pintar(); }
