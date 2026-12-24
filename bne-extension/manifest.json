@@ -1,11 +1,11 @@
 {
   "manifest_version": 3,
   "name": "PsicoEval → BNE",
-  "version": "1.6.0",
-  "description": "Llena la oferta de la BNE paso a paso con los datos de una instalación de PsicoEval.",
+  "version": "1.9.0",
+  "description": "Publica en la BNE los avisos de PsicoEval, muestra su estado y ayuda a bajarlos.",
   "permissions": ["storage"],
   "content_scripts": [
     { "matches": ["https://audio01.github.io/psicoeval/*"], "js": ["psicoeval.js"], "run_at": "document_start" },
-    { "matches": ["https://bne.cl/*", "https://*.bne.cl/*", "https://bne.gob.cl/*", "https://*.bne.gob.cl/*"], "js": ["bne.js"], "run_at": "document_idle" }
+    { "matches": ["https://bne.cl/*", "https://*.bne.cl/*", "https://bne.gob.cl/*", "https://*.bne.gob.cl/*"], "js": ["bne.js", "ofertas.js"], "run_at": "document_idle" }
   ]
 }

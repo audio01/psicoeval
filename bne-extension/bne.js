@@ -36,13 +36,15 @@
     };
   }
 
-  // ── Campos, por el id que tienen en la BNE. Las dos casillas no tienen id fijo: se buscan por su texto ──
+  // ── Campos, por el id que tienen en la BNE. Las casillas no tienen id fijo: se buscan por su texto ──
   const CAMPOS = [
     { id: 'tituloOferta', nombre: 'Título del empleo', valor: aviso.puesto },
     { id: 'ocupacion', nombre: 'Ocupación', valor: OCUPACION[aviso.perfil] ? aviso.puesto : '', lista: es(OCUPACION[aviso.perfil]) },
     { id: 'descripcion', nombre: 'Descripción del empleo', valor: aviso.descripcion },
     { id: 'idNivelCargo', nombre: 'Nivel del cargo', valor: aviso.nivel, lista: igual(aviso.nivel) },
     { casilla: /empresa sea confidencial/, nombre: 'Empresa confidencial', valor: aviso.confidencial ? 'Sí' : '' },
+    // Servicio gratuito que dan las OMIL. Si la BNE no lo ofrece, la oferta sigue sin él y se avisa
+    { casilla: /servicio de intermediacion/, nombre: 'Servicio de la OMIL', valor: aviso.omil ? 'Sí' : '', opcional: true },
     { id: 'tipoContrato', nombre: 'Tipo de contrato', valor: aviso.contrato, lista: es(CONTRATO[aviso.contrato]) },
     { id: 'tipoJornada', nombre: 'Jornada de trabajo', valor: aviso.jornada, lista: es(JORNADA[aviso.jornada]) },
     { id: 'codigoRangoSalarial', nombre: 'Rango salarial', valor: aviso.sueldo ? '$' + aviso.sueldo.toLocaleString('es-CL') : '', lista: enRango(aviso.sueldo) },
@@ -193,7 +195,7 @@
   const decir = t => { if ($('.m').textContent !== t) $('.m').textContent = t; };
 
   // ── Llenado automático ──
-  let pausado = false, terminado = false, ultimoCambio = 0, form = null, previo = false, envioDesde = 0, enviado = false, intentos = new Map(), avances = {};
+  let pausado = false, terminado = false, ultimoCambio = 0, form = null, previo = false, envioDesde = 0, enviado = false, enviando = 0, intentos = new Map(), avances = {};
   ['input', 'change', 'click'].forEach(t => document.addEventListener(t, e => { if (e.isTrusted && !e.composedPath().includes(host)) ultimoCambio = Date.now(); }, true));
   const rotulo = b => norm(b.textContent);
 
@@ -233,7 +235,9 @@
   async function enviar(b) {
     if (!envioDesde || ultimoCambio > envioDesde) envioDesde = Date.now();   // si la persona toca algo, la espera parte de nuevo
     const falta = Math.ceil((envioDesde + ESPERA_ENVIO - Date.now()) / 1000);
-    if (falta > 0) { decir('La oferta está llena. Se envía a validación en ' + falta + ' s. Presione Pausar para revisarla antes.'); return; }
+    if (falta > 0) {
+      const omitido = CAMPOS.filter(c => !estado.has(c)).map(c => c.nombre);
+      decir('La oferta está llena.' + (omitido.length ? ' La BNE no mostró: ' + omitido.join(', ') + '.' : '') + ' Se envía a validación en ' + falta + ' s. Presione Pausar para revisarla antes.'); return; }
     // El aviso se borra antes de enviar: así ni una recarga ni otra pestaña lo repiten
     const guardado = await chrome.storage.local.get('creado');
     if (pausado) return;
@@ -242,11 +246,68 @@
     await chrome.storage.local.remove(['aviso', 'creado']);
     decir('Enviando a validación…');
     b.click();
-    const salio = await esperar(() => !formulario(), 20000);
-    decir(salio ? 'La oferta se envió a validación. Confírmelo en sus ofertas de la BNE.' : 'La BNE no confirmó el envío. Revise lo que muestra la página antes de intentarlo de nuevo.');
+    enviando = Date.now();
+  }
+
+  // Ventanas que la BNE muestra después de "Enviar a validación": el análisis de la oferta, quién ayudó a prepararla y la confirmación
+  const ventanaFinal = () => [...document.querySelectorAll('.p-dialog,[role=dialog]')].filter(seVe).pop();
+  function marcarNadie(v) {
+    const texto = [...v.querySelectorAll('*')].filter(x => norm(x.textContent) === 'nadie').pop();
+    const RADIO = 'input[type=radio],[role=radio]';
+    let caja = texto; while (caja && caja !== v && !caja.matches(RADIO) && !caja.querySelector(RADIO)) caja = caja.parentElement;
+    if (!caja || caja === v) return null;
+    const radios = caja.matches(RADIO) ? [caja] : [...caja.querySelectorAll(RADIO)];
+    if (radios.length !== 1) return null;   // no se distingue cuál es la opción
+    const marcado = () => radios[0].checked === true || radios[0].getAttribute('aria-checked') === 'true';
+    if (!marcado()) radios[0].click();
+    return marcado;
+  }
+  async function terminarEnvio() {
+    const v = ventanaFinal(), t = v ? norm(v.innerText) : '';
+    const parar = m => { enviando = 0; decir(m); };
+    if (t.includes('oferta enviada')) {
+      const codigo = (t.match(/\b\d{4}-\d+\b/) || [''])[0];
+      enviado = true; enviando = 0;
+      await chrome.storage.local.remove(['aviso', 'creado']);
+      if (codigo && aviso.vacante) {   // PsicoEval muestra el estado de este aviso junto al cargo
+        const { avisos = {} } = await chrome.storage.local.get('avisos');
+        if ((avisos[aviso.vacante] || {}).codigo !== codigo) {
+          avisos[aviso.vacante] = { codigo, estado: 'Pendiente de validar', fin: '', candidatos: 0, visto: Date.now() };
+          await chrome.storage.local.set({ avisos });
+        }
+      }
+      decir('Oferta enviada a validación' + (codigo ? ', código ' + codigo : '') + '. Cuando la BNE la apruebe, se publicará.');
+      return;
+    }
+    if (!enviando) return;
+    if (/no fue posible enviar|no hemos podido continuar/.test(norm(document.body.innerText))) { parar('La BNE no pudo enviar la oferta. Revise lo que muestra la página.'); return; }
+    if (Date.now() - enviando > 60000) { parar('La BNE no confirmó el envío. Revise lo que muestra la página antes de intentarlo de nuevo.'); return; }
+    const listo = b => b && !b.disabled && seVe(b);
+    if (t.includes('quien te ayudo')) {
+      const b = botonDe(v, 'enviar a validacion'); if (!listo(b)) return;
+      const marcado = marcarNadie(v);
+      if (!marcado || !await esperar(marcado, 1500)) { parar('Elija quién le ayudó con la oferta y presione Enviar a validación.'); return; }
+      await pausa(500); if (pausado) return;
+      decir('Último paso: enviando a validación…');
+      enviando = Date.now(); b.click();
+      await esperar(() => { const w = ventanaFinal(); return !w || !norm(w.innerText).includes('quien te ayudo'); }, 20000);
+      if (ventanaFinal() === v && norm(v.innerText).includes('quien te ayudo')) parar('La BNE no confirmó el envío. Revise lo que muestra la página antes de intentarlo de nuevo.');
+      return;
+    }
+    if (t.includes('validacion de la oferta')) {
+      const b = botonDe(v, 'continuar') || botonDe(v, 'enviar a validacion');
+      if (!listo(b) && !listo(botonDe(v, 'ir a corregir'))) return;   // todavía está analizando
+      const bien = (/cumple normativa/.test(t) && !/no cumple|texto detectado/.test(t)) || /analisis inteligente no esta disponible/.test(t);
+      if (!bien || !listo(b)) { parar('La BNE encontró algo que revisar en la oferta. Corríjalo y presione Enviar a validación usted.'); return; }
+      decir('La oferta cumple la normativa. Continuando…');
+      await pausa(500); if (pausado) return;
+      b.click();
+      await esperar(() => { const w = ventanaFinal(); return !w || !norm(w.innerText).includes('validacion de la oferta'); }, 5000);
+    }
   }
 
   async function revisar() {
+    await terminarEnvio();
     if (enviado) return;
     const f = formulario();
     if (!f) {
@@ -273,7 +334,7 @@
     if (faltan.length) { decir('Complete usted: ' + faltan.join(', ') + '. Después sigo solo.'); return; }
     const b = f.querySelector('button[type=submit]');
     if (!b || rotulo(b) !== 'siguiente') {
-      const sin = CAMPOS.filter(c => estado.get(c) !== 'ok').map(c => c.nombre);
+      const sin = CAMPOS.filter(c => estado.get(c) !== 'ok' && !(c.opcional && !estado.has(c))).map(c => c.nombre);
       if (sin.length) decir('Revise usted: ' + sin.join(', ') + '. Después presione Enviar a validación.');
       // Si el formulario ya traía datos al abrirlo, puede ser otra oferta: no se envía sola
       else if (!aviso.enviar || previo || !b || rotulo(b) !== 'enviar a validacion') decir('La oferta está llena. Revísela y presione Enviar a validación usted.');
