@@ -6705,7 +6705,10 @@ function _bneVincular(id) {
 var _BNE_MEDIO = 'Cuarto medio completo (científico humanista o técnico profesional)', _BNE_OS10 = 'Curso OS-10 vigente';
 // Preguntas filtro que responde quien postula en la BNE. seg: solo en guardias y supervisores
 var _BNE_PREGUNTAS = [{ texto:'¿Tiene certificado OS-10 o SPD vigente?', tipo:'si_no', seg:true }, { texto:'¿Tiene más de 1 año de experiencia en seguridad?', tipo:'si_no', seg:true },
+  { texto:'¿Tiene certificado de Guardia Marítimo Portuario vigente?', tipo:'si_no', portuario:true },
   { texto:'¿De qué comuna es?', tipo:'texto' }, { texto:'¿Cuál es su WhatsApp de contacto?', tipo:'texto' }];
+// La del curso portuario sale solo si el detalle del cargo lo menciona
+function _bnePreguntas(v) { return _BNE_PREGUNTAS.filter(function(p){ return !p.portuario || /maritimo\W+portuario/.test(_vacNorm(v.detalle)); }); }
 function _bneExigeOs10(v) { return v.certificado === 'os10' || (!v.certificado && ['guardia', 'supervisor'].indexOf(_perfilBase(v.perfil)) !== -1); }
 // Al marcar o desmarcar un requisito, su línea se agrega o se quita de la descripción
 function _bneRequisito(texto, exigir) {
@@ -6758,7 +6761,7 @@ function _bneAbrir(id) {
     + '<label class="bne-ck"><input type="checkbox" id="bne-conf"' + (g.confidencial ? ' checked' : '') + '>Ocultar el nombre de la empresa (sale como Confidencial)</label>'
     + '<label class="bne-ck"><input type="checkbox" id="bne-env"' + (g.enviar === false ? '' : ' checked') + ' onchange="document.getElementById(\'bne-ir\').textContent = this.checked ? \'Llenar y enviar\' : \'Llenar en la BNE\'">Enviar a validación al terminar de llenar</label>'
     + '<div role="group" aria-labelledby="bne-preg-t"><div class="field" style="margin:18px 0 0"><label id="bne-preg-t">Preguntas para quienes postulen</label></div>'
-      + _BNE_PREGUNTAS.map(function(p, i){ return '<label class="bne-ck"><input type="checkbox" id="bne-p' + i + '"' + (!p.seg || ['guardia', 'supervisor'].indexOf(_perfilBase(v.perfil)) !== -1 ? ' checked' : '') + '>' + e(p.texto) + '</label>'; }).join('') + '</div>'
+      + _bnePreguntas(v).map(function(p, i){ return '<label class="bne-ck"><input type="checkbox" id="bne-p' + i + '"' + (!p.seg || ['guardia', 'supervisor'].indexOf(_perfilBase(v.perfil)) !== -1 ? ' checked' : '') + '>' + e(p.texto) + '</label>'; }).join('') + '</div>'
     + (ext === 'ok' ? '<div class="field" style="margin:18px 0 0"><label for="bne-cod">¿Este cargo ya tiene un aviso en la BNE?</label><div style="display:flex;gap:8px"><input id="bne-cod" class="rh-in" placeholder="Código, por ejemplo 2026-123456" value="' + e((_bneAvisos[id] || {}).codigo || '') + '"><button class="rs-btn" onclick="_bneVincular(\'' + e(id) + '\')">Vincular</button></div></div>' : '')
     + '</div><div class="rh-pie"><button class="rs-btn" onclick="_bneCopiar()">Copiar texto</button><span style="margin-right:auto"></span>'
     + '<button class="rs-btn" onclick="document.getElementById(\'bne-overlay\').remove()">Cancelar</button>'
@@ -6777,7 +6780,7 @@ function _bneEnviar(id) {
     jornada: val('bne-jor'), contrato: val('bne-con'), estudios: el('bne-medio').checked ? _BNE_MEDIO : '', curso: el('bne-os10').checked ? _BNE_OS10 : '',
     vacante: id, certificado: el('bne-os10').checked ? 'os10' : v.certificado === 'os10' ? '' : v.certificado || '',
     sueldo: v.sueldo_liquido || null, mostrarSueldo: !!(el('bne-sue') && el('bne-sue').checked), confidencial: el('bne-conf').checked, enviar: el('bne-env').checked, omil: el('bne-omil').checked,
-    preguntas: _BNE_PREGUNTAS.filter(function(p, i){ return el('bne-p' + i).checked; }).map(function(p){ return { texto: p.texto, tipo: p.tipo }; }) };
+    preguntas: _bnePreguntas(v).filter(function(p, i){ return el('bne-p' + i).checked; }).map(function(p){ return { texto: p.texto, tipo: p.tipo }; }) };
   if (!a.puesto || !a.descripcion || !a.comuna || !a.inicio || !a.incorporacion || !(a.vacantes > 0) || !a.nivel || !a.contrato) { toast('Complete los campos con *', 'er'); return; }
   var nv = _vacNombreVisible({ instalacion: v.instalacion, cargo_nombre: a.puesto, detalle: a.descripcion });
   if (nv) { toast('El nombre de la instalación aparece en ' + nv + '. Quítelo de ahí.', 'er'); return; }
