@@ -19,7 +19,7 @@
       const c = tr.children; if (c.length <= Math.max(cod, est)) return null;
       const codigo = (c[cod].textContent.match(/\d{4}-\d+/) || [])[0], texto = tr.textContent;
       const fechas = texto.match(/\d{2}\/\d{2}\/\d{4}/g) || [], cand = can >= 0 && c[can] ? c[can].textContent.match(/\d+/) : null;
-      return codigo && { tr, codigo, estado: c[est].textContent.replace(/^\s*estado\s*/i, '').trim().slice(0, 40), fin: fechas[1] ? fechas[1].split('/').reverse().join('-') : '', candidatos: cand ? +cand[0] : null };
+      return codigo && { tr, codigo, estado: c[est].textContent.replace(/^\s*estado\s*/i, '').trim().slice(0, 40), inicio: fechas[0] ? fechas[0].split('/').reverse().join('-') : '', fin: fechas[1] ? fechas[1].split('/').reverse().join('-') : '', candidatos: cand ? +cand[0] : null };
     }).filter(Boolean);
   }
   async function guardarEstados() {
@@ -27,7 +27,7 @@
     let cambio = false;
     filas().forEach(f => Object.values(avisos).filter(a => a.codigo === f.codigo).forEach(a => {
       if (f.estado && (a.estado !== f.estado || a.fin !== f.fin || a.candidatos !== f.candidatos || Date.now() - a.visto > 60000)) {
-        Object.assign(a, { estado: f.estado, fin: f.fin, candidatos: f.candidatos, visto: Date.now() }); cambio = true;
+        Object.assign(a, { estado: f.estado, inicio: f.inicio, fin: f.fin, candidatos: f.candidatos, visto: Date.now() }); cambio = true;
       }
     }));
     if (cambio) await chrome.storage.local.set({ avisos });

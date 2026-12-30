@@ -1773,9 +1773,9 @@ body.adm .pub-aura i{animation:none}   /* estático: el vidrio no recompone en c
 .vac-inv .ico{width:13px;height:13px}
 .vac-inv:hover{background:var(--accent);color:#fff}
 .vac-inv[disabled]{opacity:.35;cursor:not-allowed;background:transparent;color:var(--ink3);border-color:var(--border)}
-.vac-av{align-self:flex-start;font-size:11.5px;font-weight:700;color:var(--ink3);text-decoration:none;white-space:nowrap}.vac-av.on{color:#15803d}.vac-av:hover{text-decoration:underline}[data-theme="dark"] .vac-av.on{color:#4ade80}
+@media (min-width:641px){.vac-nom:has(.vac-av){flex-wrap:wrap;row-gap:1px}.vac-av{flex-basis:100%}}.vac-av{align-self:flex-start;font-size:11.5px;font-weight:700;color:var(--ink3);text-decoration:none;white-space:nowrap}.vac-av.on{color:#15803d}.vac-av:hover{text-decoration:underline}[data-theme="dark"] .vac-av.on{color:#4ade80}
 .vac-bne{background:transparent}#bne-ir[disabled]{opacity:.4;cursor:not-allowed}
-@media (max-width:640px){.vac-l .vac-bne{display:none}}
+@media (max-width:640px){.vac-l .vac-bne{display:none}.vac-av{white-space:normal}}
 .bne-pasos{margin:0;padding-left:20px;font-size:13px;line-height:1.6;color:var(--ink2)}.ch-aviso .bne-pasos b{display:inline}.bne-pasos a{color:var(--accent);font-weight:600}
 .bne-ck{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink2);margin-top:8px;cursor:pointer}.bne-ck input{margin:0;accent-color:var(--accent)}
 .vac-inst-h{display:flex;align-items:center;gap:10px;padding:10px 4px 6px;border-bottom:1px solid var(--border)}
@@ -6391,7 +6391,9 @@ async function _vacCargar() {
   var r = await fetch(SUPA_URL + '/rest/v1/psicoeval_vacantes?select=*&order=creada.desc', { headers: getDBHeaders() });
   if (r.status === 404) throw new Error('falta aplicar 25_vacantes.sql en Supabase');
   if (!r.ok) throw new Error('HTTP ' + r.status);
-  return (_vacLista = await r.json());
+  _vacLista = await r.json();
+  _vacLista.forEach(function(v){ _bneTomar(v.id, v.aviso_bne); });
+  return _vacLista;
 }
 async function renderVacantesTab() {
   var box = document.getElementById('vacantes-content'); if (!box) return;
@@ -6476,6 +6478,7 @@ function _vacPintar() {
         + (v.link_mapa ? '<div class="vac-dir"><svg class="ico"><use href="#i-pin"/></svg><a href="' + htmlEsc(v.link_mapa) + '" target="_blank" rel="noopener">Ver mapa</a></div>' : '')
         + '<div class="vac-detx">' + htmlEsc(_vacCuposTxt(v)) + (_vacEnProceso(v) ? ' · <a class="rs-link" onclick="_vacProcesoAbrir(\'' + id + '\')">Ver a las personas en proceso</a>' : '') + '</div>'
         + (v.detalle ? '<div class="vac-detx">' + htmlEsc(v.detalle) + '</div>' : '')
+        + (admin && _bneEstado(v.id) && _bneVigencia(_bneEstado(v.id)) ? '<div class="vac-detx">Aviso ' + htmlEsc(_bneEstado(v.id).codigo) + ' en la BNE. ' + htmlEsc(_bneVigencia(_bneEstado(v.id))) + '.</div>' : '')
         + (datos.length ? '<span class="vac-datos">' + datos.map(function(x){ return '<i>' + htmlEsc(x) + '</i>'; }).join('') + '</span>' : '')
         + (_vacCuenta[v.id] ? '<div class="vac-detx">' + _vacCuenta[v.id] + (_vacCuenta[v.id] === 1 ? ' postulante eligió' : ' postulantes eligieron') + ' este cargo de la instalación.</div>' : '')
         + (admin ? '<div class="vac-acc">'
@@ -6603,7 +6606,7 @@ async function _vacGuardarForm(id) {
 // ── Publicar aviso en la BNE (Bolsa Nacional de Empleo) ──
 // El panel prepara el aviso y la extensión del navegador (carpeta bne-extension) completa con él el formulario
 // de la BNE. Al terminar la envía a validación, si esa opción quedó marcada en la ventana.
-var _BNE_URL = 'https://www.bne.cl/empresa/ofertas/nuevaOferta', _BNE_ZIP = 'bne-extension.zip', _BNE_EXT_VER = '1.9.0', LS_BNE = 'psicoeval_bne';
+var _BNE_URL = 'https://www.bne.cl/empresa/ofertas/nuevaOferta', _BNE_ZIP = 'bne-extension.zip', _BNE_EXT_VER = '1.10.0', LS_BNE = 'psicoeval_bne';
 // Primera comuna de cada región en COMUNAS_CL (que va de norte a sur)
 var _BNE_REGIONES = [['Arica', 'Arica y Parinacota'], ['Iquique', 'Tarapacá'], ['Antofagasta', 'Antofagasta'], ['Copiapó', 'Atacama'], ['La Serena', 'Coquimbo'],
   ['Valparaíso', 'Valparaíso'], ['Santiago', 'Metropolitana'], ['Rancagua', 'O\'Higgins'], ['Talca', 'Maule'], ['Chillán', 'Ñuble'], ['Concepción', 'Biobío'],
@@ -6625,24 +6628,55 @@ function _bneExt() {
   for (var i = 0; i < 3; i++) if (+a[i] !== +b[i]) return +a[i] > +b[i] ? 'ok' : 'vieja';
   return 'ok';
 }
-// Avisos ya enviados, por cargo. Los guarda la extensión en este navegador y los actualiza al abrir Mis ofertas en la BNE
-var _BNE_OFERTAS = 'https://www.bne.cl/empresa/misOfertas', _bneAvisos = {};
+// Registro de los avisos enviados, por cargo: { codigo, estado, enviado, inicio, fin, candidatos, visto }.
+// Queda en psicoeval_vacantes.aviso_bne (44_aviso_bne.sql). La extensión trae las novedades al enviar un aviso
+// y al abrir Mis ofertas en la BNE; entre las dos copias vale la revisada más tarde.
+var _BNE_OFERTAS = 'https://www.bne.cl/empresa/misOfertas', _bneAvisos = {}, _bneSinGuardar = false;
+function _bneTomar(id, a) { if (!a || !((a.visto || 0) > ((_bneAvisos[id] || {}).visto || 0))) return false; _bneAvisos[id] = a; return true; }
 window.addEventListener('message', function(m) {
-  if (m.source !== window || !m.data || m.data.de !== 'psicoeval-bne' || m.data.tipo !== 'avisos') return;
-  _bneAvisos = m.data.avisos || {};
+  if (m.source !== window || !m.data || m.data.de !== 'psicoeval-bne' || m.data.tipo !== 'avisos' || S.role !== 'admin') return;
+  var nuevos = m.data.avisos || {};
+  Object.keys(nuevos).forEach(function(id) {
+    var antes = _bneAvisos[id] || {}, a = Object.assign({}, nuevos[id]);
+    if (a.codigo === antes.codigo && !a.enviado) a.enviado = antes.enviado || '';
+    if (!_bneTomar(id, a)) return;
+    // Solo se escribe en el servidor si algo cambió, o si pasó más de una hora desde la última revisión
+    if (['codigo', 'estado', 'inicio', 'fin', 'candidatos'].some(function(k){ return (a[k] || '') !== (antes[k] || ''); }) || a.visto - (antes.visto || 0) > 3600000) _bneGuardarAviso(id, a);
+    else _bneAvisos[id].visto = antes.visto;
+  });
   if (document.getElementById('vac-lista')) _vacPintar();
 });
-function _bnePedirAvisos() { window.postMessage({ de: 'psicoeval', tipo: 'avisos-pedir' }, window.location.origin); }
-// Estado del aviso de un cargo: { txt, vivo, codigo } o null si no tiene
+async function _bneGuardarAviso(id, a) {
+  var v = (_vacLista || []).find(function(x){ return x.id === id; }); if (!v) return;
+  try {
+    var r = await fetch(SUPA_URL + '/rest/v1/psicoeval_vacantes?id=eq.' + encodeURIComponent(id), { method: 'PATCH',
+      headers: Object.assign({}, getDBHeaders(), { 'Content-Type': 'application/json', 'Prefer': 'return=minimal' }), body: JSON.stringify({ aviso_bne: a }) });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    v.aviso_bne = a;
+  } catch(e) {
+    console.warn('Registro del aviso no guardado', e.message);
+    if (!_bneSinGuardar) { _bneSinGuardar = true; toast('El registro del aviso de la BNE no se pudo guardar en el servidor. Queda en este navegador.', 'er'); }
+  }
+}
+function _bnePedirAvisos() { window.postMessage({ de: 'psicoeval', tipo: 'avisos-pedir', avisos: _bneAvisos }, window.location.origin); }
+// Estado del aviso de un cargo, o null si no tiene. vivo: sigue en la BNE, así que no se envía otro
 function _bneEstado(id) {
-  var a = _bneAvisos[id]; if (!a) return null;
-  var n = _vacNorm(a.estado), fin = a.fin && a.fin < _bneFecha(0), t = !n ? 'sin revisar' : /pendiente/.test(n) ? 'en validación' : fin && !/rechazad|desactivad/.test(n) ? 'cerrado' : /publicad/.test(n) ? 'publicado'
-    : { cerrada:'cerrado', desactivada:'bajado', rechazada:'rechazado', finalizada:'cerrado', caducada:'cerrado', vencida:'cerrado' }[n] || a.estado.toLowerCase();
-  return { txt: t, vivo: !/^(cerrado|bajado|rechazado)$/.test(t), codigo: a.codigo, candidatos: a.candidatos, visto: a.visto };
+  var a = _bneAvisos[id]; if (!a || !a.codigo) return null;
+  var n = _vacNorm(a.estado), paso = a.fin && a.fin < _bneFecha(0), t = /rechazad/.test(n) ? 'rechazado' : /desactivad/.test(n) ? 'bajado' : paso || /cerrad|finalizad|caducad|vencid/.test(n) ? 'cerrado'
+    : !n ? 'sin revisar' : /pendiente/.test(n) ? 'en validación' : /publicad/.test(n) ? 'publicado' : a.estado.toLowerCase();
+  return { txt: t, vivo: !/^(cerrado|bajado|rechazado)$/.test(t), codigo: a.codigo, candidatos: a.candidatos, visto: a.visto, enviado: a.enviado, inicio: a.inicio, fin: a.fin };
+}
+function _bneDia(iso) { return String(iso || '').split('-').reverse().join('/'); }
+// 'Enviado el 23/12/2026. Dura 2 semanas, hasta el 06/01/2027'
+function _bneVigencia(s) {
+  var d = s.inicio && s.fin ? Math.round((new Date(s.fin + 'T12:00') - new Date(s.inicio + 'T12:00')) / 86400000) : 0;
+  var dura = d > 0 ? (d % 7 ? d + (d === 1 ? ' día' : ' días') : d / 7 + (d === 7 ? ' semana' : ' semanas')) : '';
+  return [s.enviado ? 'Enviado el ' + _bneDia(s.enviado) : '', dura ? 'Dura ' + dura + ', hasta el ' + _bneDia(s.fin) : ''].filter(Boolean).join('. ');
 }
 function _bneEstadoHtml(id) {
   var s = _bneEstado(id); if (!s) return '';
-  return '<a class="vac-av' + (s.txt === 'publicado' ? ' on' : '') + '" href="' + _BNE_OFERTAS + '" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" title="Aviso ' + htmlEsc(s.codigo) + (s.visto ? '. Revisado el ' + htmlEsc(new Date(s.visto).toLocaleString('es-CL', { dateStyle: 'short', timeStyle: 'short' })) : '') + '. El estado se actualiza al abrir Mis ofertas en la BNE.">Aviso ' + htmlEsc(s.txt) + (s.candidatos ? ' · ' + s.candidatos + (s.candidatos === 1 ? ' candidato' : ' candidatos') : '') + '</a>';
+  return '<a class="vac-av' + (s.txt === 'publicado' ? ' on' : '') + '" href="' + _BNE_OFERTAS + '" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" title="' + htmlEsc(['Aviso ' + s.codigo, _bneVigencia(s), s.visto ? 'Revisado el ' + new Date(s.visto).toLocaleString('es-CL', { dateStyle: 'short', timeStyle: 'short' }) : '', 'El estado se actualiza al abrir Mis ofertas en la BNE'].filter(Boolean).join('. ')) + '.">Aviso ' + htmlEsc(s.txt)
+    + (s.fin ? (s.vivo ? ' · hasta el ' : ' · duraba hasta el ') + _bneDia(s.fin) : '') + (s.candidatos ? ' · ' + s.candidatos + (s.candidatos === 1 ? ' candidato' : ' candidatos') : '') + '</a>';
 }
 async function _bneBajar(id) {
   var s = _bneEstado(id), v = (_vacLista || []).find(function(x){ return x.id === id; }); if (!s || !v) return;
@@ -6669,6 +6703,9 @@ function _bneVincular(id) {
 }
 // Requisitos que van en todos los avisos: cuarto medio, y curso OS-10 en los cargos de seguridad (salvo que la instalación acepte SPD)
 var _BNE_MEDIO = 'Cuarto medio completo (científico humanista o técnico profesional)', _BNE_OS10 = 'Curso OS-10 vigente';
+// Preguntas filtro que responde quien postula en la BNE. seg: solo en guardias y supervisores
+var _BNE_PREGUNTAS = [{ texto:'¿Tiene certificado OS-10 o SPD vigente?', tipo:'si_no', seg:true }, { texto:'¿Tiene más de 1 año de experiencia en seguridad?', tipo:'si_no', seg:true },
+  { texto:'¿De qué comuna es?', tipo:'texto' }, { texto:'¿Cuál es su WhatsApp de contacto?', tipo:'texto' }];
 function _bneExigeOs10(v) { return v.certificado === 'os10' || (!v.certificado && ['guardia', 'supervisor'].indexOf(_perfilBase(v.perfil)) !== -1); }
 // Al marcar o desmarcar un requisito, su línea se agrega o se quita de la descripción
 function _bneRequisito(texto, exigir) {
@@ -6692,11 +6729,13 @@ function _bneAbrir(id) {
   var lista = function(k, ops, sel, vacio){ return '<select id="' + k + '" class="rh-in">' + (vacio ? '<option value="">' + vacio + '</option>' : '') + ops.map(function(o){ return '<option' + (o === sel ? ' selected' : '') + '>' + e(o) + '</option>'; }).join('') + '</select>'; };
   var campo = function(t, c){ return '<div class="field"><label>' + t + '</label>' + c + '</div>'; }, req = ' <span class="rh-req">*</span>';
   var ov = document.createElement('div'); ov.id = 'bne-overlay'; ov.className = 'rh-ov';
+  var vivo = (_bneEstado(id) || {}).vivo ? _bneEstado(id) : null;
   ov.innerHTML = '<div class="rh-box" style="width:min(620px,100%)">'
     + '<div class="rh-top"><div><div style="font-size:17px;font-weight:800;letter-spacing:-.02em">Publicar aviso en la BNE</div>'
     + '<div style="font-size:12px;color:var(--ink3)">' + e(v.instalacion) + ' · el nombre de la instalación no va en el aviso.</div></div>'
     + '<button class="dh-close" title="Cerrar" aria-label="Cerrar" onclick="document.getElementById(\'bne-overlay\').remove()"><svg class="ico"><use href="#i-x"/></svg></button></div>'
     + '<div class="rh-body">'
+    + (vivo ? '<div class="ch-aviso" style="margin-bottom:14px"><b>Este cargo ya tiene el aviso ' + e(vivo.codigo) + ' (' + e(vivo.txt) + ')</b>' + e(_bneVigencia(vivo) ? _bneVigencia(vivo) + '. ' : '') + 'Para enviar otro, primero baje este. Si el código no corresponde, bórrelo abajo y presione Vincular.</div>' : '')
     + (ext === 'ok' ? '' : '<div class="ch-aviso" style="margin-bottom:14px"><b>' + (ext ? 'Actualice la extensión del navegador' : 'Falta instalar la extensión del navegador') + '</b>'
       + '<ol class="bne-pasos"><li><a href="' + _BNE_ZIP + '" download>Descargue la extensión</a> y descomprímala en una carpeta que no vaya a borrar' + (ext ? ', reemplazando la anterior' : '') + '.</li>'
       + (ext ? '<li>En Chrome, abra <b>chrome://extensions</b> y presione recargar en PsicoEval → BNE.</li>'
@@ -6718,10 +6757,12 @@ function _bneAbrir(id) {
     + '<label class="bne-ck" title="La oficina laboral de la municipalidad ayuda a buscar candidatos. Es gratis."><input type="checkbox" id="bne-omil"' + (g.omil === false ? '' : ' checked') + '>Pedir el servicio de intermediación de la OMIL</label>'
     + '<label class="bne-ck"><input type="checkbox" id="bne-conf"' + (g.confidencial ? ' checked' : '') + '>Ocultar el nombre de la empresa (sale como Confidencial)</label>'
     + '<label class="bne-ck"><input type="checkbox" id="bne-env"' + (g.enviar === false ? '' : ' checked') + ' onchange="document.getElementById(\'bne-ir\').textContent = this.checked ? \'Llenar y enviar\' : \'Llenar en la BNE\'">Enviar a validación al terminar de llenar</label>'
+    + '<div role="group" aria-labelledby="bne-preg-t"><div class="field" style="margin:18px 0 0"><label id="bne-preg-t">Preguntas para quienes postulen</label></div>'
+      + _BNE_PREGUNTAS.map(function(p, i){ return '<label class="bne-ck"><input type="checkbox" id="bne-p' + i + '"' + (!p.seg || ['guardia', 'supervisor'].indexOf(_perfilBase(v.perfil)) !== -1 ? ' checked' : '') + '>' + e(p.texto) + '</label>'; }).join('') + '</div>'
     + (ext === 'ok' ? '<div class="field" style="margin:18px 0 0"><label for="bne-cod">¿Este cargo ya tiene un aviso en la BNE?</label><div style="display:flex;gap:8px"><input id="bne-cod" class="rh-in" placeholder="Código, por ejemplo 2026-123456" value="' + e((_bneAvisos[id] || {}).codigo || '') + '"><button class="rs-btn" onclick="_bneVincular(\'' + e(id) + '\')">Vincular</button></div></div>' : '')
     + '</div><div class="rh-pie"><button class="rs-btn" onclick="_bneCopiar()">Copiar texto</button><span style="margin-right:auto"></span>'
     + '<button class="rs-btn" onclick="document.getElementById(\'bne-overlay\').remove()">Cancelar</button>'
-    + '<button class="rs-btn prim" id="bne-ir"' + (ext ? '' : ' disabled title="Primero instale la extensión"') + ' onclick="_bneEnviar(\'' + e(id) + '\')">' + (g.enviar === false ? 'Llenar en la BNE' : 'Llenar y enviar') + '</button></div></div>';
+    + '<button class="rs-btn prim" id="bne-ir"' + (!ext ? ' disabled title="Primero instale la extensión"' : vivo ? ' disabled title="Este cargo ya tiene un aviso en la BNE"' : '') + ' onclick="_bneEnviar(\'' + e(id) + '\')">' + (g.enviar === false ? 'Llenar en la BNE' : 'Llenar y enviar') + '</button></div></div>';
   document.body.appendChild(ov);
 }
 function _bneCopiar() {
@@ -6729,13 +6770,14 @@ function _bneCopiar() {
   if (d && p) _invCopiar(p.value.trim() + '\n\n' + d.value.trim(), 'Aviso copiado');
 }
 function _bneEnviar(id) {
-  var v = (_vacLista || []).find(function(x){ return x.id === id; }); if (!v) return;
+  var v = (_vacLista || []).find(function(x){ return x.id === id; }); if (!v || (_bneEstado(id) || {}).vivo) return;
   var el = function(k){ return document.getElementById(k); }, val = function(k){ return (el(k).value || '').trim(); }, num = function(k){ return parseInt(val(k), 10); };
   var a = { puesto: val('bne-puesto'), descripcion: val('bne-desc'), perfil: _perfilBase(v.perfil), comuna: val('bne-com'), region: _bneRegionDe(val('bne-com')),
     vacantes: num('bne-vac'), nivel: val('bne-niv'), inicio: val('bne-ini'), duracion: val('bne-dur'), incorporacion: val('bne-inc'),
     jornada: val('bne-jor'), contrato: val('bne-con'), estudios: el('bne-medio').checked ? _BNE_MEDIO : '', curso: el('bne-os10').checked ? _BNE_OS10 : '',
     vacante: id, certificado: el('bne-os10').checked ? 'os10' : v.certificado === 'os10' ? '' : v.certificado || '',
-    sueldo: v.sueldo_liquido || null, mostrarSueldo: !!(el('bne-sue') && el('bne-sue').checked), confidencial: el('bne-conf').checked, enviar: el('bne-env').checked, omil: el('bne-omil').checked };
+    sueldo: v.sueldo_liquido || null, mostrarSueldo: !!(el('bne-sue') && el('bne-sue').checked), confidencial: el('bne-conf').checked, enviar: el('bne-env').checked, omil: el('bne-omil').checked,
+    preguntas: _BNE_PREGUNTAS.filter(function(p, i){ return el('bne-p' + i).checked; }).map(function(p){ return { texto: p.texto, tipo: p.tipo }; }) };
   if (!a.puesto || !a.descripcion || !a.comuna || !a.inicio || !a.incorporacion || !(a.vacantes > 0) || !a.nivel || !a.contrato) { toast('Complete los campos con *', 'er'); return; }
   var nv = _vacNombreVisible({ instalacion: v.instalacion, cargo_nombre: a.puesto, detalle: a.descripcion });
   if (nv) { toast('El nombre de la instalación aparece en ' + nv + '. Quítelo de ahí.', 'er'); return; }
