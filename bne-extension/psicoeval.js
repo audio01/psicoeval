@@ -13,6 +13,8 @@
     Object.keys(TEXTO).forEach(k => { o[k] = typeof a[k] === 'string' ? a[k].slice(0, TEXTO[k]) : ''; });
     NUMERO.forEach(k => { o[k] = Number.isFinite(a[k]) && a[k] > 0 ? Math.round(a[k]) : null; });
     SI_NO.forEach(k => { o[k] = a[k] === true; });
+    o.preguntas = (Array.isArray(a.preguntas) ? a.preguntas : []).slice(0, 10).filter(p => p && typeof p.texto === 'string' && p.texto.trim())
+      .map(p => ({ texto: p.texto.trim().slice(0, 150), tipo: p.tipo === 'si_no' ? 'si_no' : 'texto' }));
     return o;
   }
 

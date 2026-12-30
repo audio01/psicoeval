@@ -46,7 +46,7 @@
     // Servicio gratuito que dan las OMIL. Si la BNE no lo ofrece, la oferta sigue sin él y se avisa
     { casilla: /servicio de intermediacion/, nombre: 'Servicio de la OMIL', valor: aviso.omil ? 'Sí' : '', opcional: true },
     // Aparece al pedir el servicio de la OMIL: se elige el centro de la comuna del aviso, o el que la persona usó antes en ella
-    { etiqueta: /centro (de )?intermedia/, nombre: 'Centro intermediador', valor: aviso.omil ? aviso.comuna : '', centro: true, opcional: true },
+    { id: 'centroIntermediacion', nombre: 'Centro intermediador', valor: aviso.omil ? aviso.comuna : '', centro: true, opcional: true },
     { id: 'tipoContrato', nombre: 'Tipo de contrato', valor: aviso.contrato, lista: es(CONTRATO[aviso.contrato]) },
     { id: 'tipoJornada', nombre: 'Jornada de trabajo', valor: aviso.jornada, lista: es(JORNADA[aviso.jornada]) },
     { id: 'codigoRangoSalarial', nombre: 'Rango salarial', valor: aviso.sueldo ? '$' + aviso.sueldo.toLocaleString('es-CL') : '', lista: enRango(aviso.sueldo) },
@@ -60,7 +60,8 @@
     { casilla: /mostrar el sueldo/, nombre: 'Mostrar el sueldo', valor: aviso.sueldo && aviso.mostrarSueldo ? 'Sí' : '' },
     // La BNE obliga a indicar el tipo de enseñanza media y acepta uno solo: la descripción aclara que sirven los dos
     { grupo: 'educacion', nombre: 'Cuarto medio', valor: aviso.estudios, contiene: 'educacion media completa', anadir: g => anadirMedia(g) },
-    { grupo: 'capacitacion y otros cursos', nombre: 'Curso', valor: aviso.curso, contiene: norm(aviso.curso), anadir: g => anadirCurso(g) }
+    { grupo: 'capacitacion y otros cursos', nombre: 'Curso', valor: aviso.curso, contiene: norm(aviso.curso), anadir: g => anadirCurso(g) },
+    ...(aviso.preguntas || []).map(p => ({ grupo: 'preguntas adicionales', nombre: 'Pregunta', valor: p.texto, contiene: norm(p.texto), anadir: g => anadirPregunta(g, p) }))
   ].map(c => Object.assign(c, { valor: c.fecha ? c.fecha.split('-').reverse().join('/') : c.valor })).filter(c => c.valor);
   function igual2(v) { return t => norm(t) === norm(v); }
 
@@ -70,9 +71,8 @@
   function control(c) {
     // Con algo agregado, el título pasa a decir "Educación1 añadido"
     if (c.grupo) return [...formulario().querySelectorAll('[role=group]')].find(g => norm((g.querySelector('h3') || {}).textContent).startsWith(c.grupo));
-    const texto = c.casilla || c.etiqueta;
-    if (!texto) return document.getElementById(c.id);
-    const l = [...formulario().querySelectorAll('label')].find(x => texto.test(norm(x.textContent)));
+    if (!c.casilla) return document.getElementById(c.id);
+    const l = [...formulario().querySelectorAll('label')].find(x => c.casilla.test(norm(x.textContent)));
     return l && document.getElementById(l.htmlFor);
   }
   const caja = el => el.closest('.p-dropdown,.p-multiselect,.p-calendar') || el;
@@ -104,32 +104,28 @@
     if (o) o.click(); else lista.click();
     await esperar(() => !document.querySelector('.p-dropdown-panel'), 1500);
   }
-  // Centro intermediador: la BNE no siempre lo escribe igual, así que se busca la comuna dentro del nombre
+  // Centro intermediador: en la lista de la BNE cada centro lleva el nombre de su comuna, y los que no atienden dicen [INACTIVO]
   const { centros = {} } = await chrome.storage.local.get('centros');
   const elegido = el => { const l = el.closest('.p-dropdown'), t = l && l.querySelector('.p-dropdown-label'); return t ? t.textContent.trim() : ''; };
+  const OTRO_NOMBRE = { natales: 'puertonatales', saavedra: 'puertosaavedra', aysen: 'aisen', isladepascua: 'rapanui' };
+  let sinCentro = false;
   function centroDe(lista) {
-    const comuna = norm(aviso.comuna), de = x => norm(x.textContent);
-    const usado = lista.find(x => de(x) === centros[comuna]); if (usado) return usado;
-    // "San Pedro" no es "San Pedro de la Paz"
-    const nombre = new RegExp('(^|[^a-z])' + comuna.replace(/[^a-z ]/g, '.') + '(?! de | del )(?![a-z])');
-    const propios = lista.filter(x => nombre.test(de(x))), omil = propios.filter(x => /omil|municipal/.test(de(x)));
-    return omil.length === 1 ? omil[0] : propios.length === 1 ? propios[0] : null;   // si hay dudas, elige la persona
+    const usado = lista.find(x => norm(x.textContent) === centros[norm(aviso.comuna)]); if (usado) return usado;
+    const c = letras(aviso.comuna);
+    return lista.find(x => letras(x.textContent) === (OTRO_NOMBRE[c] || c));   // "[INACTIVO]" es parte del nombre: no calza
   }
   async function elegirCentro(el) {
     const lista = el.closest('.p-dropdown'); if (!lista) return;
     if (!await esperar(() => !lista.classList.contains('p-disabled'), 8000)) return;
     lista.click();
-    await esperar(() => opciones().length, 4000);
-    const buscar = async t => {
-      const f = document.querySelector('.p-dropdown-panel .p-dropdown-filter'); if (!f) return;
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(f, t);
-      f.dispatchEvent(new Event('input', { bubbles: true })); await pausa(600);
-    };
-    await buscar(aviso.comuna);
-    let o = centroDe(opciones());
-    if (!o) { await buscar(''); o = centroDe(opciones()); }   // y si no está, la lista queda completa para la persona
+    if (!await esperar(() => opciones().length > 5, 5000)) { if (opciones().length || document.querySelector('.p-dropdown-panel')) lista.click(); return; }
+    const o = centroDe(opciones());
     if (o) o.click(); else lista.click();
     await esperar(() => !document.querySelector('.p-dropdown-panel'), 1500);
+    if (o) return;
+    // Sin un centro activo en la comuna la BNE no deja avanzar: la oferta sigue sin el servicio de la OMIL, y se avisa
+    const omil = CAMPOS.find(c => c.casilla && c.opcional), casilla = omil && control(omil);
+    if (casilla && casilla.checked) { casilla.click(); sinCentro = true; estado.delete(omil); intentos.set(CAMPOS.find(c => c.centro), 2); }
   }
   async function recordarCentro(el) {
     const t = norm(elegido(el)), comuna = norm(aviso.comuna);
@@ -175,6 +171,14 @@
     if (!i) return false;
     escribir(i, aviso.curso);
     return !vacio(i);
+  });
+  // Las respuestas se ven en la BNE junto a cada postulante
+  const anadirPregunta = (grupo, p) => anadir(grupo, async () => {
+    const t = document.getElementById('tipoRespuesta'), i = document.getElementById('pregunta');
+    if (!t || !i) return false;
+    await elegir(t, p.tipo === 'si_no' ? es(/^si ?\/ ?no$/) : es(/^texto corto$/));
+    escribir(i, p.texto);
+    return !vacio(t) && !vacio(i);
   });
   async function completar(c, el) {
     if (c.grupo) await c.anadir(el);
@@ -271,8 +275,8 @@
     if (!envioDesde || ultimoCambio > envioDesde) envioDesde = Date.now();   // si la persona toca algo, la espera parte de nuevo
     const falta = Math.ceil((envioDesde + ESPERA_ENVIO - Date.now()) / 1000);
     if (falta > 0) {
-      const omitido = CAMPOS.filter(c => !estado.has(c) && !c.centro).map(c => c.nombre);
-      decir('La oferta está llena.' + (omitido.length ? ' La BNE no mostró: ' + omitido.join(', ') + '.' : '') + ' Se envía a validación en ' + falta + ' s. Presione Pausar para revisarla antes.'); return; }
+      const omitido = CAMPOS.filter(c => !estado.has(c) && !c.centro && !(sinCentro && c.opcional)).map(c => c.nombre);
+      decir('La oferta está llena.' + (omitido.length ? ' La BNE no mostró: ' + omitido.join(', ') + '.' : '') + (sinCentro && !estado.has(CAMPOS.find(c => c.centro)) ? ' Va sin la OMIL: no hay un centro activo en ' + aviso.comuna + '.' : '') + ' Se envía a validación en ' + falta + ' s. Presione Pausar para revisarla antes.'); return; }
     // El aviso se borra antes de enviar: así ni una recarga ni otra pestaña lo repiten
     const guardado = await chrome.storage.local.get('creado');
     if (pausado) return;
@@ -352,7 +356,7 @@
       await llegar();
       return;
     }
-    if (f !== form) { form = f; previo = !vacio(document.getElementById('tituloOferta')); envioDesde = 0; intentos = new Map(); avances = {}; estado.clear(); pintar(); }
+    if (f !== form) { form = f; previo = !vacio(document.getElementById('tituloOferta')); envioDesde = 0; sinCentro = false; intentos = new Map(); avances = {}; estado.clear(); pintar(); }
     const aqui = () => CAMPOS.map(c => ({ c, el: control(c) })).filter(x => x.el && visible(x.el));
     for (const { c, el } of aqui()) {
       if (pausado) return;
@@ -363,7 +367,7 @@
       decir('Completando ' + c.nombre + '…');
       caja(el).scrollIntoView({ block: 'center' });
       let ok = false; try { ok = await completar(c, el); } catch (e) {}
-      marcar(c, ok ? 'ok' : 'manual');
+      if (c.centro && sinCentro && !ok) pintar(); else marcar(c, ok ? 'ok' : 'manual');
       await pausa(250);
     }
     if (pausado || aqui().some(({ c, el }) => !c.casilla && vacio(el, c) && (intentos.get(c) || 0) < 2 && estado.get(c) !== 'ok')) return;
