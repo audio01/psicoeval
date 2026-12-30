@@ -1773,9 +1773,9 @@ body.adm .pub-aura i{animation:none}   /* estático: el vidrio no recompone en c
 .vac-inv .ico{width:13px;height:13px}
 .vac-inv:hover{background:var(--accent);color:#fff}
 .vac-inv[disabled]{opacity:.35;cursor:not-allowed;background:transparent;color:var(--ink3);border-color:var(--border)}
-.vac-nom:has(.vac-av){flex-wrap:wrap;row-gap:1px}.vac-av{flex-basis:100%;align-self:flex-start;font-size:11.5px;font-weight:700;color:var(--ink3);text-decoration:none;white-space:nowrap}.vac-av.on{color:#15803d}.vac-av:hover{text-decoration:underline}[data-theme="dark"] .vac-av.on{color:#4ade80}
+@media (min-width:641px){.vac-nom:has(.vac-av){flex-wrap:wrap;row-gap:1px}.vac-av{flex-basis:100%}}.vac-av{align-self:flex-start;font-size:11.5px;font-weight:700;color:var(--ink3);text-decoration:none;white-space:nowrap}.vac-av.on{color:#15803d}.vac-av:hover{text-decoration:underline}[data-theme="dark"] .vac-av.on{color:#4ade80}
 .vac-bne{background:transparent}#bne-ir[disabled]{opacity:.4;cursor:not-allowed}
-@media (max-width:640px){.vac-l .vac-bne{display:none}}
+@media (max-width:640px){.vac-l .vac-bne{display:none}.vac-av{white-space:normal}}
 .bne-pasos{margin:0;padding-left:20px;font-size:13px;line-height:1.6;color:var(--ink2)}.ch-aviso .bne-pasos b{display:inline}.bne-pasos a{color:var(--accent);font-weight:600}
 .bne-ck{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink2);margin-top:8px;cursor:pointer}.bne-ck input{margin:0;accent-color:var(--accent)}
 .vac-inst-h{display:flex;align-items:center;gap:10px;padding:10px 4px 6px;border-bottom:1px solid var(--border)}
