@@ -45,6 +45,8 @@
     { casilla: /empresa sea confidencial/, nombre: 'Empresa confidencial', valor: aviso.confidencial ? 'Sí' : '' },
     // Servicio gratuito que dan las OMIL. Si la BNE no lo ofrece, la oferta sigue sin él y se avisa
     { casilla: /servicio de intermediacion/, nombre: 'Servicio de la OMIL', valor: aviso.omil ? 'Sí' : '', opcional: true },
+    // Aparece al pedir el servicio de la OMIL: se elige el centro de la comuna del aviso, o el que la persona usó antes en ella
+    { etiqueta: /centro (de )?intermedia/, nombre: 'Centro intermediador', valor: aviso.omil ? aviso.comuna : '', centro: true, opcional: true },
     { id: 'tipoContrato', nombre: 'Tipo de contrato', valor: aviso.contrato, lista: es(CONTRATO[aviso.contrato]) },
     { id: 'tipoJornada', nombre: 'Jornada de trabajo', valor: aviso.jornada, lista: es(JORNADA[aviso.jornada]) },
     { id: 'codigoRangoSalarial', nombre: 'Rango salarial', valor: aviso.sueldo ? '$' + aviso.sueldo.toLocaleString('es-CL') : '', lista: enRango(aviso.sueldo) },
@@ -68,8 +70,9 @@
   function control(c) {
     // Con algo agregado, el título pasa a decir "Educación1 añadido"
     if (c.grupo) return [...formulario().querySelectorAll('[role=group]')].find(g => norm((g.querySelector('h3') || {}).textContent).startsWith(c.grupo));
-    if (!c.casilla) return document.getElementById(c.id);
-    const l = [...formulario().querySelectorAll('label')].find(x => c.casilla.test(norm(x.textContent)));
+    const texto = c.casilla || c.etiqueta;
+    if (!texto) return document.getElementById(c.id);
+    const l = [...formulario().querySelectorAll('label')].find(x => texto.test(norm(x.textContent)));
     return l && document.getElementById(l.htmlFor);
   }
   const caja = el => el.closest('.p-dropdown,.p-multiselect,.p-calendar') || el;
@@ -100,6 +103,37 @@
     const o = await esperar(() => opciones().find(x => cumple(x.textContent.trim())), espera || 2000);
     if (o) o.click(); else lista.click();
     await esperar(() => !document.querySelector('.p-dropdown-panel'), 1500);
+  }
+  // Centro intermediador: la BNE no siempre lo escribe igual, así que se busca la comuna dentro del nombre
+  const { centros = {} } = await chrome.storage.local.get('centros');
+  const elegido = el => { const l = el.closest('.p-dropdown'), t = l && l.querySelector('.p-dropdown-label'); return t ? t.textContent.trim() : ''; };
+  function centroDe(lista) {
+    const comuna = norm(aviso.comuna), de = x => norm(x.textContent);
+    const usado = lista.find(x => de(x) === centros[comuna]); if (usado) return usado;
+    // "San Pedro" no es "San Pedro de la Paz"
+    const nombre = new RegExp('(^|[^a-z])' + comuna.replace(/[^a-z ]/g, '.') + '(?! de | del )(?![a-z])');
+    const propios = lista.filter(x => nombre.test(de(x))), omil = propios.filter(x => /omil|municipal/.test(de(x)));
+    return omil.length === 1 ? omil[0] : propios.length === 1 ? propios[0] : null;   // si hay dudas, elige la persona
+  }
+  async function elegirCentro(el) {
+    const lista = el.closest('.p-dropdown'); if (!lista) return;
+    if (!await esperar(() => !lista.classList.contains('p-disabled'), 8000)) return;
+    lista.click();
+    await esperar(() => opciones().length, 4000);
+    const buscar = async t => {
+      const f = document.querySelector('.p-dropdown-panel .p-dropdown-filter'); if (!f) return;
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(f, t);
+      f.dispatchEvent(new Event('input', { bubbles: true })); await pausa(600);
+    };
+    await buscar(aviso.comuna);
+    let o = centroDe(opciones());
+    if (!o) { await buscar(''); o = centroDe(opciones()); }   // y si no está, la lista queda completa para la persona
+    if (o) o.click(); else lista.click();
+    await esperar(() => !document.querySelector('.p-dropdown-panel'), 1500);
+  }
+  async function recordarCentro(el) {
+    const t = norm(elegido(el)), comuna = norm(aviso.comuna);
+    if (t && centros[comuna] !== t) { centros[comuna] = t; await chrome.storage.local.set({ centros }); }
   }
   const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
   // La fecha se elige en el calendario: así no depende de si la BNE espera día/mes o mes/día
@@ -145,6 +179,7 @@
   async function completar(c, el) {
     if (c.grupo) await c.anadir(el);
     else if (c.casilla || c.radio) el.click();
+    else if (c.centro) await elegirCentro(el);
     else if (c.fecha) await elegirFecha(el, c.fecha);
     else if (c.lista) await elegir(el, c.lista, c.espera);
     else escribir(el, c.valor);
@@ -236,7 +271,7 @@
     if (!envioDesde || ultimoCambio > envioDesde) envioDesde = Date.now();   // si la persona toca algo, la espera parte de nuevo
     const falta = Math.ceil((envioDesde + ESPERA_ENVIO - Date.now()) / 1000);
     if (falta > 0) {
-      const omitido = CAMPOS.filter(c => !estado.has(c)).map(c => c.nombre);
+      const omitido = CAMPOS.filter(c => !estado.has(c) && !c.centro).map(c => c.nombre);
       decir('La oferta está llena.' + (omitido.length ? ' La BNE no mostró: ' + omitido.join(', ') + '.' : '') + ' Se envía a validación en ' + falta + ' s. Presione Pausar para revisarla antes.'); return; }
     // El aviso se borra antes de enviar: así ni una recarga ni otra pestaña lo repiten
     const guardado = await chrome.storage.local.get('creado');
@@ -272,7 +307,10 @@
       if (codigo && aviso.vacante) {   // PsicoEval muestra el estado de este aviso junto al cargo
         const { avisos = {} } = await chrome.storage.local.get('avisos');
         if ((avisos[aviso.vacante] || {}).codigo !== codigo) {
-          avisos[aviso.vacante] = { codigo, estado: 'Pendiente de validar', fin: '', candidatos: 0, visto: Date.now() };
+          const iso = d => d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+          const inicio = aviso.inicio || iso(new Date()), fin = new Date(inicio + 'T12:00:00');
+          fin.setDate(fin.getDate() + (parseInt(aviso.duracion, 10) || 0) * (/semana/.test(aviso.duracion) ? 7 : 1));
+          avisos[aviso.vacante] = { codigo, estado: 'Pendiente de validar', enviado: iso(new Date()), inicio, fin: iso(fin), candidatos: 0, visto: Date.now() };
           await chrome.storage.local.set({ avisos });
         }
       }
@@ -319,7 +357,7 @@
     for (const { c, el } of aqui()) {
       if (pausado) return;
       const n = intentos.get(c) || 0;
-      if (!vacio(el, c)) { marcar(c, 'ok'); continue; }   // ya estaba, o la persona lo completó
+      if (!vacio(el, c)) { if (c.centro) await recordarCentro(el); marcar(c, 'ok'); continue; }   // ya estaba, o la persona lo completó
       if (n >= 2 || ((c.casilla || estado.get(c) === 'ok') && n)) continue;   // la persona lo desmarcó o lo borró: se respeta
       intentos.set(c, n + 1);
       decir('Completando ' + c.nombre + '…');
