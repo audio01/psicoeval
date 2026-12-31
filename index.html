@@ -6724,6 +6724,8 @@ function _bneDescripcion(v) {
     ['- ' + _BNE_MEDIO, _bneExigeOs10(v) ? '- ' + _BNE_OS10 : _VAC_CERT[v.certificado] ? '- ' + _VAC_CERT[v.certificado] : '', v.residencia ? '- ' + v.residencia : ''].filter(Boolean).join('\n').replace(/^(?=.)/, 'Requisitos:\n'),
     b.length ? 'Beneficios: ' + b.join(', ') : ''].filter(Boolean).join('\n\n');
 }
+// El título lleva la comuna: la BNE bloqueó un aviso titulado solo «Aseo»
+function _bneTitulo(cargo, comuna) { return !comuna || _vacNorm(cargo).indexOf(_vacNorm(comuna)) !== -1 ? cargo : cargo.slice(0, 96 - comuna.length) + ' en ' + comuna; }
 function _bneAbrir(id) {
   var v = (_vacLista || []).find(function(x){ return x.id === id; }); if (!v) return;
   var previo = document.getElementById('bne-overlay'); if (previo) previo.remove();
@@ -6744,7 +6746,7 @@ function _bneAbrir(id) {
       + (ext ? '<li>En Chrome, abra <b>chrome://extensions</b> y presione recargar en PsicoEval → BNE.</li>'
              : '<li>En Chrome, abra <b>chrome://extensions</b> y active <b>Modo de desarrollador</b>.</li><li>Presione <b>Cargar descomprimida</b> y elija esa carpeta.</li>')
       + '<li>Recargue esta página.</li></ol></div>')
-    + campo('Puesto' + req, '<input id="bne-puesto" class="rh-in" maxlength="100" value="' + e(_vacCargoTxt(v)) + '">')
+    + campo('Puesto' + req, '<input id="bne-puesto" class="rh-in" maxlength="100" value="' + e(_bneTitulo(_vacCargoTxt(v), comuna)) + '">')
     + campo('Descripción' + req + ' <span style="text-transform:none;font-weight:500">(la BNE pide mencionar algunas tareas del cargo)</span>', '<textarea id="bne-desc" class="rh-in" rows="10" maxlength="2000">' + e(_bneDescripcion(v)) + '</textarea>')
     + '<div class="rh-grid2">' + campo('Vacantes' + req, '<input id="bne-vac" class="rh-in" type="number" min="1" max="500" value="' + (libres || v.cupos || 1) + '">')
     + campo('Nivel del cargo' + req, lista('bne-niv', _BNE_NIVELES, _BNE_NIVEL[_perfilBase(v.perfil)], 'Elegir')) + '</div>'
@@ -6767,6 +6769,12 @@ function _bneAbrir(id) {
     + '<button class="rs-btn" onclick="document.getElementById(\'bne-overlay\').remove()">Cancelar</button>'
     + '<button class="rs-btn prim" id="bne-ir"' + (!ext ? ' disabled title="Primero instale la extensión"' : vivo ? ' disabled title="Este cargo ya tiene un aviso en la BNE"' : '') + ' onclick="_bneEnviar(\'' + e(id) + '\')">' + (g.enviar === false ? 'Llenar en la BNE' : 'Llenar y enviar') + '</button></div></div>';
   document.body.appendChild(ov);
+  // Si cambia la comuna, cambia también en el título, salvo que la persona lo haya reescrito
+  document.getElementById('bne-com').addEventListener('change', function() {
+    var t = document.getElementById('bne-puesto');
+    if (t.value === _bneTitulo(_vacCargoTxt(v), comuna)) t.value = _bneTitulo(_vacCargoTxt(v), this.value);
+    comuna = this.value;
+  });
 }
 function _bneCopiar() {
   var d = document.getElementById('bne-desc'), p = document.getElementById('bne-puesto');
